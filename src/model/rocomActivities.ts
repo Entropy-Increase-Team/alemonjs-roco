@@ -2,7 +2,6 @@
  * 说明：后端 payload 字段大量为 unknown，字符串兜底链刻意使用 ||（空字符串同样视为缺失），
  * 因此关闭 prefer-nullish-coalescing 检查。
  */
-/* eslint-disable @typescript-eslint/prefer-nullish-coalescing */
 import { requestWeGame } from '@src/model/wegameAccount';
 
 const CHINA_TIMEZONE = 'Asia/Shanghai';
@@ -328,11 +327,8 @@ export function buildActivityCalendarCardData(payload: Record<string, unknown> =
     leftPct = clamp(leftPct, 0, 100);
     rightPct = clamp(rightPct, 0, 100);
 
-    const widthPct = Math.max(12.5, rightPct - leftPct);
-
-    if (leftPct + widthPct > 100) {
-      leftPct = Math.max(0, 100 - widthPct);
-    }
+    // Labels live above the bar, so a short event needs no artificial minimum duration.
+    const widthPct = Math.max(0, rightPct - leftPct);
 
     item.left_pct = Number(leftPct.toFixed(3));
     item.width_pct = Number(widthPct.toFixed(3));
@@ -350,7 +346,8 @@ export function buildActivityCalendarCardData(payload: Record<string, unknown> =
     }
   }
 
-  const lanes = [...packLanes(normalItems), ...packLanes(permanentItems)].map((lane, laneIndex) => lane.map((item, itemIndex) => ({
+  const lanes = [...packLanes(normalItems), ...packLanes(permanentItems)].map((lane, laneIndex) =>
+    lane.map((item, itemIndex) => ({
       ...item,
       theme: ACTIVITY_THEMES[(laneIndex + itemIndex) % ACTIVITY_THEMES.length]
     }))
@@ -383,7 +380,7 @@ export function buildActivityCalendarCardData(payload: Record<string, unknown> =
     axis_dates: axisDates,
     now_line: nowLine,
     empty: activities.length === 0,
-    commandHint: '发送 +日历 / +活动',
+    commandHint: '发送 /洛克日历 或 /洛克活动',
     copyright: 'alemonjs-roco · Roco Kingdom'
   };
 }

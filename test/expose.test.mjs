@@ -35,7 +35,7 @@ test('Expose uses real plugin/event context, validates contracts and denies unau
       return result.value;
     };
     const config = rocoExpose.getConfigs()[0];
-    assert.equal(Object.keys(config.actions).length, 54);
+    assert.equal(Object.keys(config.actions).length, 55);
     for (const [name, action] of Object.entries(config.actions)) {
       assert.ok(action.inputSchema, name);
       assert.ok(action.outputSchema, name);

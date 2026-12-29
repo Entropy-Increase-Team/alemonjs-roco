@@ -1,25 +1,17 @@
 import ActiveDate from '@src/img/views/ActiveDate';
-import { Format, useMessage } from 'alemonjs';
+import { buildActivityCalendarCardData, buildActivityCalendarText, fetchActivitiesInfo } from '@src/model/rocomActivities';
+import { getWeGameUserContext } from '@src/model/wegameAccount';
+import { Format, useEvent, useMessage } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
-
 export default async () => {
   const [message] = useMessage();
-
-  const img = await renderComponentIsHtmlToBuffer(ActiveDate, {});
-
-  if (typeof img === 'boolean') {
-    const format = Format.create();
-    const md = Format.createMarkdown();
-
-    md.addText('[洛克王国] 图片加载失败，请稍后重试');
-    format.addMarkdown(md);
-    void message.send({ format });
-
-    return;
-  }
-
+  const [event] = useEvent({ selects: ['private.message.create', 'message.create', 'interaction.create', 'private.interaction.create'] });
+  const payload = await fetchActivitiesInfo(false, getWeGameUserContext(event).userIdentifier).catch(() => null);
+  const img = await renderComponentIsHtmlToBuffer(ActiveDate, { data: payload ? buildActivityCalendarCardData(payload) : undefined }).catch(() => false);
   const format = Format.create();
 
-  format.addImage(img);
-  void message.send({ format });
+  if (Buffer.isBuffer(img) && img.length) format.addImage(img);
+  else format.addText(payload ? buildActivityCalendarText(payload) : '活动暂时无法加载，请稍后发送 /洛克日历 重试。');
+
+  return message.send({ format });
 };

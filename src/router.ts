@@ -1,3 +1,5 @@
+import { allPets } from '@src/data/index';
+import { actions, topics } from '@src/model/guide';
 import { Router } from 'alemonjs';
 
 const router = Router.create({
@@ -59,7 +61,19 @@ const baseGroup = router.group({
   }
 });
 
-baseGroup.use(['roco帮助', 'rocohelp', '洛克帮助', '洛克help'], () => import('@src/response/rocomHelp'));
+const helpKeys = Object.keys(topics).map(topic => topic + '帮助');
+
+rocoQuickGroup.use(helpKeys, () => import('@src/response/rocomHelp'));
+baseGroup.use(
+  helpKeys.flatMap(key => ['洛克' + key, 'roco' + key, '洛克王国' + key]),
+  () => import('@src/response/rocomHelp')
+);
+baseGroup.use(['洛克素材', ...actions.map(action => '洛克' + action + '素材')], () => import('@src/response/materials'));
+baseGroup.use(
+  allPets.flatMap(pet => [pet.name + '图鉴', pet.name + '技能']),
+  () => import('@src/response/petDetail')
+);
+baseGroup.use(['洛克登录', '洛克登陆', '洛克王国帮助', 'roco帮助', 'rocohelp', '洛克帮助', '洛克help'], () => import('@src/response/rocomHelp'));
 baseGroup.use(['roco账号列表', '洛克账号列表', '洛克王国账号列表'], () => import('@src/response/rocomAccounts'));
 baseGroup.use(['roco档案', '洛克档案', '洛克王国档案'], () => import('@src/response/rocomProfile'));
 baseGroup.use(['rocouid', '洛克uid', '洛克王国uid', 'rocoUID', '洛克UID', '洛克王国UID'], () => import('@src/response/rocomSearch'));

@@ -910,7 +910,7 @@ function formatProbabilityLabel(value: unknown): string {
 }
 
 function buildSizeQueryLabel(args: { diameter: string; weight: string }, searchMode: unknown): string {
-  const labels = [`身高 ${args.diameter} cm`, `体重 ${args.weight} kg`];
+  const labels = [`直径 ${args.diameter} m`, `体重 ${args.weight} kg`];
   const modeText = normalizeText(searchMode);
 
   if (!modeText) {

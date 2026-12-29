@@ -26,7 +26,22 @@ release
 
 ### 起步
 
-`#洛克帮助`
+发送 `/洛克帮助` 打开导航，兼容 `#洛克帮助`、`+帮助`。私聊发送 `/洛克登录` 查看微信、QQ 登录方式。
+
+- 分类入口有 `/洛克账号帮助`、`/洛克精灵帮助`、`/洛克图鉴帮助`、`/洛克查询帮助`、`/洛克订阅帮助`、`/洛克管理帮助` 和 `/洛克完整帮助`。
+- 可直接发送 `/火花图鉴` 或 `/迪莫技能` 查看含技能表的精灵卡片。查技能名用 `/洛克技能 猛烈撞击`。
+
+### 可选图鉴素材
+
+内置头像无需安装。机器人主人可发送 `/洛克素材` 查看状态，使用 `/洛克安装素材 精灵`、`/洛克检查素材 精灵`、`/洛克更新素材 精灵`、`/洛克修复素材 精灵`、`/洛克卸载素材 精灵`。可将精灵替换为高清或全部。插件更新和强制更新也限主人操作。
+
+在下方 `alemonjs-roco` 配置下设置 `material_source` 为可信的本地目录或 HTTPS 根地址。未预设远端源。源下的 `pets/` 用于列表与详情，`hd/` 仅优先覆盖详情。各目录提供 `manifest.json` 与按精灵 ID 命名的 PNG，每张不超过 8 MB。清单示例中的占位符需替换为实际值。
+
+```json
+{ "version": "1.0", "files": { "1.png": "文件的64位小写SHA256十六进制值" } }
+```
+
+安装到运行目录下的 `data/alemonjs-roco/materials`。校验失败会保留原包，已安装图片缺失或损坏时自动回退。检查只校验本地文件，更新和修复会读取源的最新清单。
 
 ## 配置
 
@@ -72,7 +87,7 @@ alemonjs-roco:
 
 ## Expose 插件通讯
 
-使用 ALemonJS 2.1.119 或更高兼容版本。插件注册 `roco` 协议，契约版本为 `2.0.0`，提供 54 个接口（38 个 read、16 个 write），与当前路由的 49 个处理器建立映射。文本查询返回 `{ status: "success", text }`，资料和列表返回 `{ status: "success", data }`，data 字段由各接口的输出 Schema 校验，不再将 JSON 塞入 text。批量操作可能返回 `status: "partial"` 或 `"rejected"`，请同时检查框架的 `result.ok` 和业务结果。具体参数通过 `client.schema()` 获取。
+使用 ALemonJS 2.1.119 或更高兼容版本。插件注册 `roco` 协议，契约版本为 `2.0.0`，提供 55 个接口（39 个 read、16 个 write），与当前路由的 50 个处理器建立映射。文本查询返回 `{ status: "success", text }`，资料和列表返回 `{ status: "success", data }`，data 字段由各接口的输出 Schema 校验，不再将 JSON 塞入 text。批量操作可能返回 `status: "partial"` 或 `"rejected"`，请同时检查框架的 `result.ok` 和业务结果。具体参数通过 `client.schema()` 获取。
 
 其他插件在真实消息处理器中调用：
 
@@ -115,7 +130,7 @@ expose:
 | 换蛋与商人订阅   | `get_egg_subscriptions`、`subscribe_egg_exchange`、`unsubscribe_egg_exchange`、`subscribe_merchant`、`unsubscribe_merchant`                        |
 | 家园订阅         | `get_home_status`、`get_home_subscriptions`、`subscribe_home`、`unsubscribe_home`                                                                  |
 | WeGame 账号      | `get_wegame_help`、`get_bindings`、`start_login`、`get_login_session`、`wait_login`、`cancel_login`、`switch_binding`、`delete_binding`            |
-| 模块管理         | `get_modules`、`get_config`、`update_plugin`、`force_update_plugin`、`download_module`、`update_wegame`                                            |
+| 模块管理         | `get_material_status`、`get_modules`、`get_config`、`update_plugin`、`force_update_plugin`、`download_module`、`update_wegame`                     |
 
 `start_login({ platform: 'qq' | 'wechat' })` 的 `result.data.data` 包含 `sessionId`、`state`、`qrImage`、`expiresAt`、`message`。同用户同平台重复创建恢复已有会话，并发请求不会重复创建二维码。展示二维码后，以同一消息用户身份调用 `wait_login({ sessionId })`；重复等待共享原轮询。
 

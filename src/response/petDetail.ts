@@ -1,15 +1,22 @@
+import { withArtwork } from '@src/model/materials';
 import { findPetByName } from '@src/data/index';
 import PetDetailCard from '@src/img/views/PetDetailCard';
-import { Format, useMessage, useRoute } from 'alemonjs';
+import { type EventsEnum, Format, useMessage, useRoute } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 
-export default async () => {
+export default async (event: EventsEnum) => {
   const [route] = useRoute();
   const [message] = useMessage();
 
   const format = Format.create();
   const md = Format.createMarkdown();
-  const petName = String(route.param('keyword') ?? '').trim();
+  const petName = String(
+    route.param('keyword') ??
+      event.MessageText?.trim()
+        .replace(/^[/#＃]/, '')
+        .replace(/(图鉴|技能)$/, '') ??
+      ''
+  ).trim();
 
   if (!petName) {
     md.addText('[洛克王国] 请输入宠物名，例如: #洛克图鉴 迪莫');
@@ -30,7 +37,7 @@ export default async () => {
   }
 
   const img = await renderComponentIsHtmlToBuffer(PetDetailCard, {
-    data: { pet }
+    data: { pet: (await withArtwork([pet], true))[0] }
   });
 
   if (typeof img === 'boolean') {

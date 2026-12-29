@@ -1,3 +1,4 @@
+import { withArtwork } from '@src/model/materials';
 import { allElements } from '@src/data/config';
 import { allPets, filterPetsByElement } from '@src/data/index';
 import PetListCard from '@src/img/views/PetListCard';
@@ -40,7 +41,7 @@ export default async () => {
   }
 
   const img = await renderComponentIsHtmlToBuffer(PetListCard, {
-    data: { pets, element: filterLabel }
+    data: { pets: await withArtwork(pets), element: filterLabel }
   });
 
   if (typeof img === 'boolean') {

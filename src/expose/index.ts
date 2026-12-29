@@ -2,11 +2,12 @@ import { petSchema, projectPet, skillSchema } from './schemas';
 import { Expose, ExposeError } from 'alemonjs';
 import { query, emptyInput, keywordInput, object, text, uid, dataQuery, record, array, booleanSchema, numberSchema, stringSchema } from './shared';
 import { queryActions } from './queries';
-import { writeActions } from './writes';
+import { writeActions, requireMaster } from './writes';
 import { accountActions } from './accounts';
 import { subscriptionActions } from './subscriptions';
 import { findPetByName, searchSkill } from '../model/api';
-import { buildRocoMainHelpText } from '../model/rocom';
+import { guide } from '../model/guide';
+import { manage } from '../model/materials';
 import { getRocomAccounts, buildRocomAccountsText } from '../model/rocomAccount';
 import { getRocomProfile, buildRocomProfileText } from '../model/rocomQuery';
 import { getRocomHome, buildRocomHomeText, getRocomRecord, buildRocomRecordText } from '../model/rocomExtraQuery';
@@ -23,7 +24,12 @@ export const rocoExpose = Expose.create().provide({
     ...writeActions,
     ...accountActions,
     ...subscriptionActions,
-    get_help: query('查询洛克帮助与指令说明', emptyInput, () => buildRocoMainHelpText()),
+    get_help: query('查询洛克帮助与指令说明', emptyInput, async () => (await guide('完整')).text),
+    get_material_status: query('主人查看洛克图鉴素材包状态', emptyInput, async () => {
+      requireMaster();
+
+      return [await manage('', '精灵'), await manage('', '高清')].join('\n');
+    }),
     get_accounts: query('查询当前消息用户的洛克角色列表', emptyInput, async (_input, user) => {
       const result = await getRocomAccounts(user);
 

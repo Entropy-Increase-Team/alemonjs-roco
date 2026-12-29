@@ -29,7 +29,8 @@ export default async () => {
     return;
   }
 
-  const primary = results[0];
+  const primary = results.find(({ skill }) => skill.name === skillName) ?? results[0];
+  const pets = Array.from(new Set(results.filter(({ skill }) => skill.name === primary.skill.name && skill.element === primary.skill.element).map(r => r.pet)));
   const img = await renderComponentIsHtmlToBuffer(SkillWikiCard, {
     data: {
       name: primary.skill.name,
@@ -38,14 +39,13 @@ export default async () => {
       cost: String(primary.skill.cost),
       power: String(primary.skill.power),
       description: primary.skill.desc || '暂无描述',
-      commandHint: '#洛克技能 <技能名>',
-      updatedAt: '--',
-      resultHint: results.length > 1 ? `匹配结果：共 ${results.length} 条，当前展示第 1 条` : '匹配结果：共 1 条',
-      copyright: 'WeGame-plugin · RoCom Wiki'
+      commandHint: '/洛克技能 ' + primary.skill.name + '　·　/' + primary.pet.name + '图鉴',
+      pets,
+      resultHint: '匹配 ' + new Set(results.map(r => r.skill.name)).size + ' 种技能 · 展示 ' + primary.skill.name
     }
-  });
+  }).catch(() => false);
 
-  if (typeof img !== 'boolean') {
+  if (Buffer.isBuffer(img) && img.length) {
     format.addImage(img);
     void message.send({ format });
 

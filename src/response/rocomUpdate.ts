@@ -1,8 +1,17 @@
 import { updateModule } from '@src/model/rocomUpdate';
-import { Format, useMessage } from 'alemonjs';
+import { Format, createEvent, type EventsEnum, useMessage } from 'alemonjs';
 
-export default async () => {
+export default async (e: EventsEnum) => {
   const [message] = useMessage();
+  const event = createEvent({ event: e, selects: ['private.message.create', 'message.create', 'interaction.create', 'private.interaction.create'] });
+
+  if (!event.IsMaster) {
+    const denied = Format.create();
+
+    denied.addText('仅机器人主人可以更新洛克插件');
+
+    return message.send({ format: denied });
+  }
   const statusFormat = Format.create();
   const statusMarkdown = Format.createMarkdown();
   const format = Format.create();

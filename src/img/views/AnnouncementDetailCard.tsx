@@ -1,16 +1,15 @@
-import URL_ANN_BG from '@src/assets/bg/image3.png';
 import type { AnnouncementDetail } from '@src/data/announcement.js';
 import Markdown from 'markdown-to-jsx';
 import React from 'react';
-import HTML from './HTML.js';
+import WikiSheet from './WikiSheet.js';
 
 interface Props {
   data: {
     detail: AnnouncementDetail;
+    tab?: string;
+    idx?: number;
   };
 }
-
-const CARD_W = 600;
 
 function formatDate(dateStr: string): string {
   return dateStr.replace(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2}:\d{2})/, '$1-$2-$3 $4');
@@ -65,52 +64,28 @@ function htmlToMarkdown(html: string): string {
   );
 }
 
-export default function AnnouncementDetailCard({ data }: Props) {
-  const { detail } = data;
-  const markdown = htmlToMarkdown(detail.content);
-  // 限制行数避免卡片过长
-  const lines = markdown.split('\n');
-  const truncated = lines.length > 40;
-  const displayMd = truncated ? lines.slice(0, 40).join('\n') : markdown;
+export default function AnnouncementDetailCard({ data: { detail: d, tab = '最新', idx } }: Props) {
+  const content = htmlToMarkdown(d.content);
+  const excerpt = content.split('\n').slice(0, 40).join('\n').slice(0, 3800);
 
   return (
-    <HTML style={{ width: `${CARD_W}px` }}>
-      <div className='bg-ann-bg box-border overflow-hidden' style={{ width: `${CARD_W}px`, background: `url(${URL_ANN_BG}) no-repeat center/cover` }}>
-        {/* 标题栏 */}
-        <div className='px-5 pt-5 pb-3' style={{ borderBottom: '2px solid rgba(180,160,130,0.35)' }}>
-          <div className='text-ann-title font-extrabold text-lg leading-snug'>{detail.title}</div>
-          <div className='flex items-center gap-3 mt-2'>
-            <span className='text-ann-date text-[13px]' style={{ fontFamily: 'monospace, tttgbnumber' }}>
-              {formatDate(detail.date)}
-            </span>
-            <span className='text-ann-footer text-[12px]'>{detail.author}</span>
-          </div>
+    <WikiSheet title={idx ? tab + ' · 第 ' + idx + ' 条' : '公告详情'} meta={formatDate(d.date)} element='电' footer={'/洛克公告 ' + tab + ' 返回公告列表'}>
+      <div style={{ padding: '28px 33px', overflowWrap: 'anywhere' }}>
+        <div className='note'>{d.author || '洛克王国世界'}</div>
+        <div style={{ fontSize: 34, fontWeight: 900, margin: '12px 0 20px' }}>{d.title}</div>
+        {d.coverUrl?.startsWith('https://') && (
+          <img src={d.coverUrl} alt='' style={{ width: '100%', maxHeight: 520, objectFit: 'contain', marginBottom: 15 }} />
+        )}
+        <style>
+          {
+            '.newsBody p,.newsBody li{margin:12px 0}.newsBody h2{margin:18px 0}.newsBody h1,.newsBody h3{font-size:28px;font-weight:900}.newsBody img{max-width:100%}'
+          }
+        </style>
+        <div className='newsBody' style={{ fontSize: 23, lineHeight: 1.75, fontWeight: 500, borderTop: '3px dashed #d4c8b1', paddingTop: 12 }}>
+          <Markdown options={{ disableParsingRawHTML: true, overrides: { img: () => null } }}>{excerpt || '暂无文字内容，请在官网查看原公告。'}</Markdown>
         </div>
-
-        {/* 正文 - Markdown 渲染 */}
-        <div className='px-5 py-4 text-ann-title text-[14px] leading-relaxed ann-detail-content'>
-          <Markdown
-            options={{
-              forceBlock: true,
-              overrides: {
-                p: { props: { className: 'mb-2' } },
-                strong: { props: { style: { color: '#E8A820' } } },
-                table: { props: { className: 'w-full text-[13px] border-collapse my-2' } },
-                th: { props: { className: 'text-left py-1 px-2 border-b border-ann-tab font-bold' } },
-                td: { props: { className: 'py-1 px-2 border-b border-ann-tab/30' } }
-              }
-            }}
-          >
-            {displayMd}
-          </Markdown>
-          {truncated && <p className='text-ann-footer text-[13px] mt-3 text-center'>…… 内容过长，请前往官网查看完整公告</p>}
-        </div>
-
-        {/* 底部 */}
-        <div className='flex items-center justify-center py-3 pb-4' style={{ borderTop: '1px solid rgba(180,160,130,0.25)' }}>
-          <span className='text-ann-footer text-sm font-bold'>洛克王国 · 公告详情</span>
-        </div>
+        {excerpt.length < content.length && <div className='note'>正文较长，完整内容请查看官网原公告。</div>}
       </div>
-    </HTML>
+    </WikiSheet>
   );
 }

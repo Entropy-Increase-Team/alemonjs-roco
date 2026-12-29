@@ -1,7 +1,6 @@
-import URL_ANN_BG from '@src/assets/bg/image3.png';
 import type { AnnouncementItem } from '@src/data/announcement.js';
 import React from 'react';
-import HTML from './HTML.js';
+import WikiSheet from './WikiSheet.js';
 
 interface Props {
   data: {
@@ -14,97 +13,37 @@ interface Props {
 
 const TABS = ['最新', '公告', '资讯', '活动'] as const;
 
-const CARD_W = 600;
-
 function formatDate(dateStr: string): string {
   return dateStr.replace(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2}:\d{2})/, '$1-$2-$3 $4');
 }
 
-export default function AnnouncementCard({ data }: Props) {
-  const { announcements, activeTab = '最新', page = 1, totalPages = 1 } = data;
-
+import { Flag } from './FieldGuide';
+import { Empty } from './AdventureParts';
+export default function AnnouncementCard({ data: { announcements, activeTab = '最新', page = 1, totalPages = 1 } }: Props) {
   return (
-    <HTML style={{ width: `${CARD_W}px` }}>
-      <div className='bg-ann-bg box-border overflow-hidden' style={{ width: `${CARD_W}px`, background: `url(${URL_ANN_BG}) no-repeat center/cover` }}>
-        {/* Tab 栏 */}
-        <div className='flex items-stretch' style={{ borderBottom: '2px solid rgba(180,160,130,0.35)' }}>
-          {TABS.map(tab => {
-            const isActive = tab === activeTab;
-
-            return (
-              <div
-                key={tab}
-                className='flex-1 text-center py-2.5 text-[15px] font-bold'
-                style={{
-                  background: isActive ? '#E8A820' : 'transparent',
-                  color: isActive ? '#fff' : '#6B5D4F',
-                  borderRadius: isActive ? '8px 8px 0 0' : '0'
-                }}
-              >
-                {tab}
-              </div>
-            );
-          })}
-        </div>
-
-        {/* 公告列表 */}
-        <div className='flex flex-col gap-3 p-4 px-5'>
-          {announcements.map((item, idx) => (
-            <div
-              key={idx}
-              className='bg-ann-card rounded-xl py-4 px-5 flex items-center justify-between'
-              style={{ border: '1px solid rgba(180,160,130,0.25)' }}
-            >
-              <div className='flex items-center gap-3 flex-1 mr-4'>
-                <span
-                  className='text-[13px] font-extrabold shrink-0'
-                  style={{
-                    background: '#E8A820',
-                    color: '#fff',
-                    width: '24px',
-                    height: '24px',
-                    borderRadius: '6px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center'
-                  }}
-                >
-                  {idx + 1}
-                </span>
-                <div
-                  className='text-ann-title font-extrabold leading-snug flex-1'
-                  style={{
-                    fontSize: '16px',
-                    overflow: 'hidden',
-                    display: '-webkit-box',
-                    WebkitLineClamp: 2,
-                    WebkitBoxOrient: 'vertical'
-                  }}
-                >
-                  {item.title}
-                </div>
-              </div>
-              <div className='text-ann-date text-[13px] whitespace-nowrap shrink-0' style={{ fontFamily: 'monospace, tttgbnumber' }}>
-                {formatDate(item.date)}
+    <WikiSheet title='王国公告' meta={'第 ' + page + ' / ' + totalPages + ' 页'} element='电' footer={'/洛克公告 ' + activeTab + ' 1　查看第 1 条详情'}>
+      <div className='row' style={{ background: '#262528', padding: '20px 25px', gap: 30 }}>
+        {TABS.map(t => (
+          <Flag key={t} text={t} active={t === activeTab} />
+        ))}
+      </div>
+      {announcements.length ? (
+        announcements.map((a, i) => (
+          <div className='line' key={a.id}>
+            <span style={{ background: i === 0 ? '#ffce55' : '#e6dece', fontSize: 26, fontWeight: 900, padding: '9px 15px', borderRadius: 10 }}>
+              {String(i + 1).padStart(2, '0')}
+            </span>
+            <div style={{ flex: 1, overflowWrap: 'anywhere' }}>
+              <b>{a.title}</b>
+              <div className='note'>
+                {a.category} · {formatDate(a.date)}
               </div>
             </div>
-          ))}
-        </div>
-
-        {/* 底部翻页 + 页码 */}
-        <div className='flex flex-col items-center gap-1 py-3 pb-4' style={{ borderTop: '1px solid rgba(180,160,130,0.25)' }}>
-          <div className='flex items-center gap-3'>
-            <span className='text-ann-footer text-sm font-bold'>合共</span>
-            <span className='text-ann-title text-base font-extrabold'>
-              {page} / {totalPages}
-            </span>
-            <span className='text-ann-footer text-lg' style={{ marginLeft: '4px' }}>
-              ▶
-            </span>
           </div>
-          <span className='text-ann-date text-[12px]'>发送 #洛克公告 序号 查看详情</span>
-        </div>
-      </div>
-    </HTML>
+        ))
+      ) : (
+        <Empty>此分类暂无公告</Empty>
+      )}
+    </WikiSheet>
   );
 }

@@ -61,7 +61,7 @@ export async function buildAnnouncementDetailFormat(tab: string, idx: number) {
   const target = items[idx - 1];
   const detail = await fetchAnnouncementDetail(target.id);
   const img = await renderComponentIsHtmlToBuffer(AnnouncementDetailCard, {
-    data: { detail }
+    data: { detail, tab, idx }
   });
 
   if (typeof img === 'boolean') {

@@ -118,6 +118,7 @@ export type RocomBreedingWantCardData = {
   maleRateLabel: string;
   femaleRateLabel: string;
   isUndiscovered: boolean;
+  totalFathers: number;
   fathers: Array<{
     id: string;
     name: string;
@@ -591,6 +592,7 @@ export function buildRocomBreedingWantCardData(target: PetData): RocomBreedingWa
     maleRateLabel: formatRateLabel(profile.male_rate),
     femaleRateLabel: formatRateLabel(profile.female_rate),
     isUndiscovered: groups.includes(1),
+    totalFathers: fathers.length,
     fathers: fathers.slice(0, 20).map(formatCandidateCard),
     commandHint: '发送 #洛克配种 <父体> <母体> 或 +配种 <父体> <母体> 判断能否配种',
     copyright: 'WeGame-plugin · RoCom'

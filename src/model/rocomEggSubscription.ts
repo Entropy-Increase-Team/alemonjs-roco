@@ -2,7 +2,6 @@
  * 说明：后端 payload 字段大量为 unknown，字符串兜底链刻意使用 ||（空字符串同样视为缺失），
  * 因此关闭 prefer-nullish-coalescing 检查。
  */
-/* eslint-disable @typescript-eslint/prefer-nullish-coalescing */
 import { storeKeys } from '@src/constants/storeKeys';
 import { requestWeGame } from '@src/model/wegameAccount';
 import { readRuntimeStore, writeRuntimeStore } from '@src/model/runtimeStore';
@@ -277,7 +276,8 @@ export async function fetchHomeEggs(
 
   // 内联等待后仍可能是异步任务，轮询直到出蛋状态数据
   let current: Record<string, unknown> = payload;
-  const hasEggContent = (target: Record<string, unknown>) => ['eggs', 'egg_list', 'egg_info', 'home_eggs', 'home_egg_list', 'home_pets', 'pet_list', 'ready_egg_count', 'total_egg_count'].some(key => key in target);
+  const hasEggContent = (target: Record<string, unknown>) =>
+    ['eggs', 'egg_list', 'egg_info', 'home_eggs', 'home_egg_list', 'home_pets', 'pet_list', 'ready_egg_count', 'total_egg_count'].some(key => key in target);
 
   const pickPayload = (target: Record<string, unknown>) => {
     const candidates: Array<unknown> = [target.data, target.result, (target.data as Record<string, unknown>)?.data, target];

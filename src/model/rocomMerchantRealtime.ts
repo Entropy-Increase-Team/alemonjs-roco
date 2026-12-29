@@ -2,7 +2,6 @@
  * 说明：后端 payload 字段大量为 unknown，字符串兜底链刻意使用 ||（空字符串同样视为缺失），
  * 因此关闭 prefer-nullish-coalescing 检查。
  */
-/* eslint-disable @typescript-eslint/prefer-nullish-coalescing */
 import { requestWeGameEnvelope } from '@src/model/wegameAccount';
 import { fetchRocomMerchantInfo, getCurrentMerchantRound, normalizeMerchantActivities } from '@src/model/rocomMerchant';
 import { readRuntimeStore, writeRuntimeStore } from '@src/model/runtimeStore';

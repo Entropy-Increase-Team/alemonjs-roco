@@ -1,4 +1,5 @@
 {
+  "materials": ["get_material_status"],
   "active": ["get_activity_image"],
   "announcement": ["get_announcements", "get_announcement_detail"],
   "petDetail": ["find_pet"],

@@ -2,7 +2,6 @@
  * 说明：后端 payload 字段大量为 unknown，字符串兜底链刻意使用 ||（空字符串同样视为缺失），
  * 因此关闭 prefer-nullish-coalescing 检查。
  */
-/* eslint-disable @typescript-eslint/prefer-nullish-coalescing */
 import { storeKeys } from '@src/constants/storeKeys';
 import RocomMerchantRoundCard from '@src/img/views/RocomMerchantRoundCard';
 import { getCurrentMerchantRound } from '@src/model/rocomMerchant';

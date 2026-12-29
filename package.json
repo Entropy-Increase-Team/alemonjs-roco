@@ -1,6 +1,6 @@
 {
   "name": "alemonjs-roco",
-  "version": "0.0.16",
+  "version": "0.0.17",
   "description": "mhy-mod",
   "author": "ningmengchongshui",
   "type": "module",
@@ -21,6 +21,7 @@
     "precommit": "lint-staged"
   },
   "dependencies": {
+    "@alemonjs/db": "^0.0.21",
     "@types/qrcode": "^1.5.6",
     "axios": "^1.14.0",
     "classnames": "^2.5.1",
@@ -52,5 +53,5 @@
     "type": "git",
     "url": "https://github.com/xiuxianjs/alemonjs-roco.git"
   },
-  "gitHead": "91f2c4e7b83d1f298c7b5c5bfa4b74672ff0552e"
+  "gitHead": "d1b550f9efaa93ee76a48c67f47c1580d7ceae31"
 }

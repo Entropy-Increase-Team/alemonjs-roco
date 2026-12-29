@@ -1,4 +1,4 @@
-import petsData from '@src/data/rocom/Pets.json';
+import { species, exactSpecies } from '@src/data/species';
 import { requestWeGame } from '@src/model/wegameAccount';
 
 type PetData = Record<string, unknown>;
@@ -136,7 +136,7 @@ function normalizeText(value: unknown): string {
 }
 
 function getPets(): PetData[] {
-  return Array.isArray(petsData) ? (petsData as PetData[]) : [];
+  return species;
 }
 
 function getPetName(pet: PetData): string {
@@ -291,9 +291,7 @@ function searchPet(keyword: string): SearchResult {
   }
 
   const pets = getPets();
-  const exact = pets.find(
-    item => getPetName(item) === normalized || normalizeText(item.name).toLowerCase() === normalized.toLowerCase() || String(item.id) === normalized
-  );
+  const exact = exactSpecies(normalized);
 
   if (exact) {
     return {
@@ -323,7 +321,7 @@ function searchPet(keyword: string): SearchResult {
     return {
       matchType: 'multi',
       pet: null,
-      candidates: hits.slice(0, 20)
+      candidates: hits
     };
   }
 
@@ -462,7 +460,14 @@ function parseEggArgs(rawText: string): { name: string; height: number | null; w
 }
 
 export async function getRocomEggQuery(rawText: string) {
-  const parsed = parseEggArgs(rawText);
+  const page = Number(rawText.match(/\s+第(\d+)页\s*$/)?.[1] ?? 1);
+  const name = rawText
+    .replace(/\s+第\d+页\s*$/, '')
+    .trim()
+    .replace(/^#(?=\d+$)/, '');
+  const parsed = /^\d+$/.test(name) && exactSpecies(name) ? { name, height: null, weight: null } : parseEggArgs(name);
+
+  if (!Number.isSafeInteger(page) || page < 1) throw new Error('请输入有效页码');
 
   if (parsed.height !== null || parsed.weight !== null) {
     const payload = await requestWeGame<Record<string, unknown>>('/api/v1/games/rocom/pet/size-query', {
@@ -487,10 +492,15 @@ export async function getRocomEggQuery(rawText: string) {
   const result = searchPet(parsed.name);
 
   if (result.matchType === 'multi') {
+    if (page > Math.ceil(result.candidates.length / 10)) throw new Error('查蛋候选页码超出范围');
+
     return {
       mode: 'multi' as const,
       keyword: parsed.name,
-      candidates: result.candidates
+      total: result.candidates.length,
+      page,
+      pages: Math.ceil(result.candidates.length / 10),
+      candidates: result.candidates.slice((page - 1) * 10, page * 10)
     };
   }
 
@@ -602,7 +612,7 @@ export function buildRocomBreedingWantCardData(target: PetData): RocomBreedingWa
 export function buildRocomEggQueryText(
   result:
     | { mode: 'size'; parsed: { height: number | null; weight: number | null }; payload: Record<string, unknown> }
-    | { mode: 'multi'; keyword: string; candidates: PetData[] }
+    | { mode: 'multi'; keyword: string; total: number; page: number; pages: number; candidates: PetData[] }
     | { mode: 'pet'; keyword: string; matchType: 'exact' | 'fuzzy'; pet: PetData; compatiblePets: PetData[] }
 ): string {
   if (result.mode === 'size') {
@@ -641,7 +651,7 @@ export function buildRocomEggQueryText(
 
   if (result.mode === 'multi') {
     return [
-      `「${result.keyword}」匹配到 ${result.candidates.length} 只精灵，请精确输入：`,
+      `「${result.keyword}」共 ${result.total} 只 · ${result.page}/${result.pages} 页，发送 /洛克查蛋 编号`,
       ...result.candidates.slice(0, 10).map((item, index) => {
         return `${index + 1}. ${getPetName(item)} (#${normalizeText(item.id) || '-'}) - ${getPetType(item)} · ${formatEggGroups(getEggGroups(item))}`;
       })
@@ -682,7 +692,7 @@ export function getRocomBreedingQuery(rawText: string): string {
 
     if (result.matchType === 'multi') {
       return [
-        `「${names[0]}」匹配到 ${result.candidates.length} 只精灵，请精确输入：`,
+        `「${names[0]}」共 ${result.candidates.length} 只，发送 /洛克查蛋 编号`,
         ...result.candidates.slice(0, 10).map((item, index) => `${index + 1}. ${getPetName(item)} (#${normalizeText(item.id) || '-'})`)
       ].join('\n');
     }
@@ -852,4 +862,8 @@ export function getRocomBreedingResult(
       copyright: 'WeGame-plugin · RoCom'
     }
   };
+}
+
+export function eggGroupLabel(pet: PetData) {
+  return formatEggGroups(getEggGroups(pet));
 }

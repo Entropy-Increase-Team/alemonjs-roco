@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import { buildRocomProfileCardData, buildRocomProfileText, getRocomProfile } from '@src/model/rocomQuery';
 import RocomProfileCard from '@src/img/views/RocomProfileCard';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
@@ -21,26 +22,22 @@ export default async () => {
 
     const context = getWeGameUserContext(event);
     const profile = await getRocomProfile(context);
-    const img = await renderComponentIsHtmlToBuffer(RocomProfileCard, {
-      data: buildRocomProfileCardData(profile)
-    });
 
-    if (typeof img === 'boolean') {
-      md.addText(buildRocomProfileText(profile));
-      format.addMarkdown(md);
-      void message.send({ format });
-
+    if (
+      await reply(message, undefined, () =>
+        renderComponentIsHtmlToBuffer(RocomProfileCard, {
+          data: buildRocomProfileCardData(profile)
+        })
+      )
+    )
       return;
-    }
 
-    format.addImage(img);
+    md.addText(buildRocomProfileText(profile));
+    format.addMarkdown(md);
+    await message.send({ format });
   } catch (error) {
     md.addText(`查询洛克档案失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    void message.send({ format });
-
-    return;
+    await message.send({ format });
   }
-
-  void message.send({ format });
 };

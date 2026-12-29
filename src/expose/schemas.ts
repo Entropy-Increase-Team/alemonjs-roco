@@ -3,6 +3,10 @@ import type { Pet } from '../model/types';
 
 export const skillSchema = record({ ...strings('name', 'element', 'type', 'desc'), cost: num, power: num });
 export const petSchema = record({
+  sourceId: num,
+  form: str,
+  variants: array(num),
+  statsAvailable: bool,
   ...strings('name', 'avatar'),
   id: num,
   elements: array(str),
@@ -18,6 +22,10 @@ export const petSchema = record({
 export function projectPet(pet: Pet) {
   return {
     id: pet.id,
+    sourceId: pet.sourceId ?? 0,
+    form: pet.form ?? '',
+    variants: pet.variants ?? [],
+    statsAvailable: pet.hp > 0,
     name: pet.name,
     avatar: pet.avatar ?? '',
     elements: Array.isArray(pet.element) ? pet.element : [pet.element],

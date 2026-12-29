@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import WeGameHelpCard from '@src/img/views/WeGameHelp';
 import { buildWeGameHelpText, getWeGameHelpCardData } from '@src/model/wegame';
 import { Format, useMessage } from 'alemonjs';
@@ -15,28 +16,24 @@ export default async () => {
 
     md.addText(buildWeGameHelpText());
     format.addMarkdown(md);
-    void message.send({ format });
+    await message.send({ format });
 
     return;
   }
 
-  const img = await renderComponentIsHtmlToBuffer(WeGameHelpCard, {
-    data
-  });
-
-  if (typeof img === 'boolean') {
-    const format = Format.create();
-    const md = Format.createMarkdown();
-
-    md.addText(buildWeGameHelpText());
-    format.addMarkdown(md);
-    void message.send({ format });
-
+  if (
+    await reply(message, undefined, () =>
+      renderComponentIsHtmlToBuffer(WeGameHelpCard, {
+        data
+      })
+    )
+  )
     return;
-  }
 
   const format = Format.create();
+  const md = Format.createMarkdown();
 
-  format.addImage(img);
-  void message.send({ format });
+  md.addText(buildWeGameHelpText());
+  format.addMarkdown(md);
+  await message.send({ format });
 };

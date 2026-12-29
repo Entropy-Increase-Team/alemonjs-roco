@@ -107,7 +107,7 @@ function resolveLocalPetByIdOrName(value: unknown): LocalPet | null {
   );
 }
 
-function resolveZone(loginType?: string): string | undefined {
+export function resolveZone(loginType?: string): string | undefined {
   const normalized = normalizeText(loginType).toLowerCase();
 
   if (normalized === 'qq') {
@@ -229,9 +229,9 @@ function getRoleProfile(payload: Record<string, unknown>): Record<string, unknow
   return payload.role && typeof payload.role === 'object' && !Array.isArray(payload.role) ? (payload.role as Record<string, unknown>) : {};
 }
 
-function buildPetListItem(pet: Record<string, unknown>, index: number, pageNo: number, petSubset: number, pageSize: number): PetListItem {
+export function buildPetListItem(pet: Record<string, unknown>, index: number, pageNo: number, petSubset: number, pageSize: number): PetListItem {
   const resolvedName = normalizeText(pet.pet_name ?? pet.name ?? pet.nickname ?? pet.pet_nick);
-  const fallbackLocal = resolveLocalPetByIdOrName(pet.pet_id ?? pet.id ?? resolvedName);
+  const fallbackLocal = resolveLocalPetByIdOrName(pet.pet_base_id ?? pet.pet_id ?? pet.id ?? resolvedName);
   const name = resolvedName || (fallbackLocal ? getLocalPetName(fallbackLocal) : `第 ${(pageNo - 1) * pageSize + index + 1} 个精灵`);
   const types = extractTypesFromPayload(pet) || (fallbackLocal ? getLocalPetTypes(fallbackLocal) : '') || '未知';
   const imageUrl =

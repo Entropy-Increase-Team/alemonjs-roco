@@ -1,3 +1,5 @@
+import { serialQueue } from './tasks';
+import { readRocomConfig } from './wegameResource';
 /*
  * 说明：后端 payload 字段大量为 unknown，字符串兜底链刻意使用 ||（空字符串同样视为缺失），
  * 因此关闭 prefer-nullish-coalescing 检查。
@@ -7,8 +9,9 @@ import { fetchRocomMerchantInfo, getCurrentMerchantRound, normalizeMerchantActiv
 import { readRuntimeStore, writeRuntimeStore } from '@src/model/runtimeStore';
 import { storeKeys } from '@src/constants/storeKeys';
 
-/** 当天实时价格记录（Asia/Shanghai 自然日分桶，跨天自动清空） */
+/** 当天实时价格记录（Asia/Shanghai 自然日分桶，保留最近 30 天） */
 type PriceLogState = {
+  history?: Record<string, Pick<PriceLogState, 'date' | 'items' | 'updated_at'>>;
   date: string;
   updated_at: string;
   items: Record<
@@ -132,19 +135,22 @@ async function loadPriceLog(now = new Date()): Promise<PriceLogState> {
   const today = getChinaDateKey(now);
   const raw = await readRuntimeStore<PriceLogState>(priceLogStoreKey, priceLogStoreFileName, { date: '', updated_at: '', items: {} });
 
-  if (raw?.date === today) {
-    return {
-      date: today,
-      updated_at: normalizeText(raw.updated_at),
-      items: isPlainObject(raw.items) ? raw.items : {}
-    };
+  const first = getChinaDateKey(new Date(now.getTime() - 29 * 86400000));
+  const history = Object.fromEntries(
+    Object.entries(raw?.history ?? {}).filter(([date, log]) => date >= first && date < today && log?.date === date && isPlainObject(log.items))
+  );
+
+  // 旧版只保存顶层当天数据。切日时归档，实时价格查询仍只读顶层。
+  if (raw?.date >= first && raw.date < today && isPlainObject(raw.items)) {
+    history[raw.date] = { date: raw.date, items: raw.items, updated_at: raw.updated_at };
   }
 
-  const empty: PriceLogState = { date: today, updated_at: '', items: {} };
-
-  await writeRuntimeStore(priceLogStoreKey, priceLogStoreFileName, empty).catch(() => undefined);
-
-  return empty;
+  return {
+    date: today,
+    history,
+    updated_at: raw?.date === today ? normalizeText(raw.updated_at) : '',
+    items: raw?.date === today && isPlainObject(raw.items) ? raw.items : {}
+  };
 }
 
 /** 记录一批实时商品价格；价格 <= 0 的跳过 */
@@ -159,69 +165,73 @@ type RealtimePriceEntry = {
   round: number;
 };
 
-export async function recordRealtimePrices(entries: RealtimePriceEntry[]): Promise<void> {
-  try {
-    const state = await loadPriceLog();
+const enqueuePrice = serialQueue();
 
-    let changed = false;
+export function recordRealtimePrices(entries: RealtimePriceEntry[], now = new Date()): Promise<void> {
+  return enqueuePrice(async () => {
+    try {
+      const state = await loadPriceLog(now);
 
-    for (const entry of entries) {
-      const goodsId = Number(entry.goods_id);
-      const price = toPositiveNumber(entry.price);
+      let changed = false;
 
-      if (!Number.isFinite(goodsId) || goodsId <= 0 || price <= 0) {
-        continue;
+      for (const entry of entries) {
+        const goodsId = Number(entry.goods_id);
+        const price = toPositiveNumber(entry.price);
+
+        if (!Number.isFinite(goodsId) || goodsId <= 0 || price <= 0) {
+          continue;
+        }
+
+        const key = String(goodsId);
+        const current = state.items[key] ?? {
+          goods_id: goodsId,
+          name: normalizeText(entry.goods_name),
+          item_id: Number(entry.item_id) || 0,
+          item_num: Number(entry.item_num) || 1,
+          buy_limit_num: Number(entry.buy_limit_num) || 0,
+          by_round: {},
+          price: 0,
+          origin_price: 0,
+          round: 0
+        };
+
+        if (!current.name && entry.goods_name) {
+          current.name = normalizeText(entry.goods_name);
+        }
+
+        if (!current.item_id && entry.item_id) {
+          current.item_id = Number(entry.item_id);
+        }
+
+        if (!current.item_num && entry.item_num) {
+          current.item_num = Number(entry.item_num);
+        }
+
+        if (!current.buy_limit_num && entry.buy_limit_num) {
+          current.buy_limit_num = Number(entry.buy_limit_num);
+        }
+
+        current.by_round[String(entry.round || 0)] = {
+          price,
+          origin_price: toPositiveNumber(entry.origin_price) || price,
+          buy_limit_num: Number(entry.buy_limit_num) || current.buy_limit_num || 0,
+          at: now.toISOString()
+        };
+        current.price = price;
+        current.origin_price = toPositiveNumber(entry.origin_price) || price;
+        current.round = entry.round || current.round;
+        state.items[key] = current;
+        changed = true;
       }
 
-      const key = String(goodsId);
-      const current = state.items[key] ?? {
-        goods_id: goodsId,
-        name: normalizeText(entry.goods_name),
-        item_id: Number(entry.item_id) || 0,
-        item_num: Number(entry.item_num) || 1,
-        buy_limit_num: Number(entry.buy_limit_num) || 0,
-        by_round: {},
-        price: 0,
-        origin_price: 0,
-        round: 0
-      };
-
-      if (!current.name && entry.goods_name) {
-        current.name = normalizeText(entry.goods_name);
+      if (changed) {
+        state.updated_at = now.toISOString();
+        await writeRuntimeStore(priceLogStoreKey, priceLogStoreFileName, state);
       }
-
-      if (!current.item_id && entry.item_id) {
-        current.item_id = Number(entry.item_id);
-      }
-
-      if (!current.item_num && entry.item_num) {
-        current.item_num = Number(entry.item_num);
-      }
-
-      if (!current.buy_limit_num && entry.buy_limit_num) {
-        current.buy_limit_num = Number(entry.buy_limit_num);
-      }
-
-      current.by_round[String(entry.round || 0)] = {
-        price,
-        origin_price: toPositiveNumber(entry.origin_price) || price,
-        buy_limit_num: Number(entry.buy_limit_num) || current.buy_limit_num || 0,
-        at: new Date().toISOString()
-      };
-      current.price = price;
-      current.origin_price = toPositiveNumber(entry.origin_price) || price;
-      current.round = entry.round || current.round;
-      state.items[key] = current;
-      changed = true;
+    } catch (error) {
+      logger.warn(`[rocom] 记录远行商人实时价格失败：${error instanceof Error ? error.message : error}`);
     }
-
-    if (changed) {
-      state.updated_at = new Date().toISOString();
-      await writeRuntimeStore(priceLogStoreKey, priceLogStoreFileName, state);
-    }
-  } catch (error) {
-    logger.warn(`[rocom] 记录远行商人实时价格失败：${error instanceof Error ? error.message : error}`);
-  }
+  });
 }
 
 /** 按 goods_id（优先同名轮次）查当天记录 */
@@ -360,10 +370,11 @@ async function fetchMerchantTaskEnvelope(taskId: string, userIdentifier: string)
 }
 
 /** 实时商店信息（ingame/merchant/info），兼容异步任务轮询；商品为空返回 null */
-export async function fetchRealtimeMerchantInfo(userIdentifier = ''): Promise<Record<string, unknown> | null> {
+export async function fetchRealtimeMerchantInfo(userIdentifier = '', shopId = ''): Promise<Record<string, unknown> | null> {
   const envelope = await requestWeGameEnvelope('/api/v1/games/rocom/ingame/merchant/info', {
     method: 'GET',
     params: {
+      ...(shopId ? { shop_id: shopId } : {}),
       wait_ms: '5000',
       user_identifier: userIdentifier
     },
@@ -407,6 +418,7 @@ export async function fetchRealtimeMerchantInfo(userIdentifier = ''): Promise<Re
 
   const goods = Array.isArray(payload.goods) ? payload.goods : [];
 
+  if (shopId && (Array.isArray(payload.goods) || Array.isArray(payload.rows))) return payload;
   if (goods.length === 0) {
     const meta = isPlainObject(payload.meta) ? payload.meta : {};
     const status = normalizeText(meta.status);
@@ -1155,4 +1167,66 @@ export function buildRocomMerchantRoundCardData(payload: Record<string, unknown>
 
 function activity0(payload: Record<string, unknown>): unknown {
   return normalizeMerchantActivities(payload).merchantActivities[0] ?? {};
+}
+
+export async function merchantHistory(query = '', now = new Date()) {
+  return (await merchantHistoryPage(query, now)).text;
+}
+
+export async function merchantHistoryPage(query = '', now = new Date()): Promise<{ text: string; buttons: string[][] }> {
+  const state = await loadPriceLog(now);
+  const config = (await readRocomConfig()).merchant as Record<string, unknown>;
+  const names = Array.isArray(config?.subscription_default_items) ? config.subscription_default_items.map(String) : ['国王球', '棱镜球', '炫彩精灵蛋'];
+  const input = query.trim();
+  const page = Number(input.match(/(?:^|\s)第(\d+)页$/)?.[1] ?? 1);
+  const filter = input.replace(/(?:^|\s)第\d+页$/, '').trim();
+  const date = filter.match(/^(今天|昨天|\d{4}-\d{2}-\d{2})(?:\s|$)/)?.[1];
+  const target = date === '今天' ? state.date : date === '昨天' ? getChinaDateKey(new Date(now.getTime() - 86400000)) : date;
+  const q = filter.slice(date?.length ?? 0).trim();
+  const first = getChinaDateKey(new Date(now.getTime() - 29 * 86400000));
+
+  if (target && (target < first || target > state.date || !Number.isFinite(Date.parse(target)) || new Date(target).toISOString().slice(0, 10) !== target))
+    return { text: '请输入近 30 天的有效日期，例如 /洛克商人历史 昨天 全部', buttons: [] };
+  const logs = [state, ...Object.values(state.history ?? {})].filter(log => !target || log.date === target);
+  const rows = logs
+    .flatMap(log =>
+      Object.values(log.items)
+        .filter(item => q === '全部' || (q ? item.name.includes(q) : names.includes(item.name)))
+        .flatMap(item =>
+          Object.entries(item.by_round ?? {}).map(([round, entry]) => ({
+            at: entry.at,
+            text: [
+              log.date,
+              entry.at ? new Date(entry.at).toLocaleTimeString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false }) : '',
+              Number(round) ? '第' + round + '轮' : '轮次未知',
+              item.name,
+              '价格 ' + entry.price,
+              entry.buy_limit_num ? '限购 ' + entry.buy_limit_num : ''
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          }))
+        )
+    )
+    .sort((a, b) => b.at.localeCompare(a.at));
+
+  const pages = Math.max(1, Math.ceil(rows.length / 20));
+
+  if (!Number.isSafeInteger(page) || page < 1 || page > pages) return { text: '商人历史共 ' + pages + ' 页', buttons: [] };
+  const command = (n: number) => ['/洛克商人历史', target, q, '第' + n + '页'].filter(Boolean).join(' ');
+  const buttons: string[][] = [];
+
+  if (page > 1) buttons.push(['上一页', command(page - 1)]);
+  if (page < pages) buttons.push(['下一页', command(page + 1)]);
+  if (!target) buttons.push(['今天', ['/洛克商人历史 今天', q].filter(Boolean).join(' ')], ['昨天', ['/洛克商人历史 昨天', q].filter(Boolean).join(' ')]);
+  else buttons.push(['近30天', ['/洛克商人历史', q].filter(Boolean).join(' ')]);
+  const text = [
+    (target || '近 30 天') + ' · ' + (q || '重点商品') + ' · 已记录 ' + rows.length + ' 条 · ' + page + '/' + pages + ' 页',
+    ...rows.slice((page - 1) * 20, page * 20).map(r => r.text),
+    page < pages ? command(page + 1) : rows.length ? '' : '暂无匹配记录'
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return { text, buttons };
 }

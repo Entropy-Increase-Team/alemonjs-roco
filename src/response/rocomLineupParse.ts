@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import RocomShareCodeTeamCard from '@src/img/views/RocomShareCodeTeamCard';
 import { getShareCodeBaseUrl, normalizeShareCodeTeam, parseRocomShareCode } from '@src/model/rocomShareCode';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
@@ -34,21 +35,14 @@ export default async () => {
       throw new Error('阵容码解析成功，但没有返回阵容精灵数据');
     }
 
-    const img = await renderComponentIsHtmlToBuffer(RocomShareCodeTeamCard, { team });
+    if (await reply(message, undefined, () => renderComponentIsHtmlToBuffer(RocomShareCodeTeamCard, { team }))) return;
 
-    if (typeof img === 'boolean') {
-      md.addText('阵容卡片渲染失败，请稍后重试。');
-      format.addMarkdown(md);
-      void message.send({ format });
-
-      return;
-    }
-
-    format.addImage(img);
-    void message.send({ format });
+    md.addText(team.teams.map(x => x.pet.name + ' · ' + x.skills.map(k => k.name).join('、')).join('\n'));
+    format.addMarkdown(md);
+    await message.send({ format });
   } catch (error) {
     md.addText(`阵容码解析失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    void message.send({ format });
+    await message.send({ format });
   }
 };

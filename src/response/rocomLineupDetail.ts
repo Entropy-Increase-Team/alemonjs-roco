@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import RocomLineupCard from '@src/img/views/RocomLineupCard';
 import { buildRocomLineupDetailText, getRocomLineupDetail } from '@src/model/rocomLineup';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
@@ -23,29 +24,28 @@ export default async () => {
 
     const context = getWeGameUserContext(event);
     const result = await getRocomLineupDetail(context, rawArgs);
-    const img = await renderComponentIsHtmlToBuffer(RocomLineupCard, {
-      data: {
-        mode: 'detail',
-        category: '',
-        pageNo: 1,
-        totalPages: 1,
-        lineups: [result]
-      }
-    });
 
-    if (typeof img === 'boolean') {
-      md.addText(buildRocomLineupDetailText(result));
-      format.addMarkdown(md);
-      void message.send({ format });
-
+    if (
+      await reply(message, undefined, () =>
+        renderComponentIsHtmlToBuffer(RocomLineupCard, {
+          data: {
+            mode: 'detail',
+            category: '',
+            pageNo: 1,
+            totalPages: 1,
+            lineups: [result]
+          }
+        })
+      )
+    )
       return;
-    }
 
-    format.addImage(img);
-    void message.send({ format });
+    md.addText(buildRocomLineupDetailText(result));
+    format.addMarkdown(md);
+    await message.send({ format });
   } catch (error) {
     md.addText(`查询阵容失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    void message.send({ format });
+    await message.send({ format });
   }
 };

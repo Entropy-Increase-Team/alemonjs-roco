@@ -27,6 +27,7 @@
     "@types/qrcode": "^1.5.6",
     "axios": "^1.14.0",
     "classnames": "^2.5.1",
+    "cron": "^4.4.0",
     "dayjs": "^1.11.20",
     "jsxp": "^1.4.0",
     "lvyjs-plugin-postcss": "^0.2.0",

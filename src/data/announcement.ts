@@ -147,7 +147,7 @@ export async function fetchAnnouncements(tagId = '135110', page = 1, pageSize = 
   }
 
   const items: AnnouncementItem[] = data.msg.result.map(item => ({
-    id: item.iNewsId,
+    id: Number(item.iNewsId),
     title: item.sTitle,
     date: item.sIdxTime,
     category: resolveCategory(item.sTagIds)
@@ -155,8 +155,8 @@ export async function fetchAnnouncements(tagId = '135110', page = 1, pageSize = 
 
   return {
     items,
-    total: data.msg.total,
-    totalPages: data.msg.totalpage
+    total: Number(data.msg.total),
+    totalPages: Number(data.msg.totalpage)
   };
 }
 
@@ -198,12 +198,26 @@ export async function fetchAnnouncementDetail(id: number): Promise<AnnouncementD
   const msg = data.msg;
 
   return {
-    id: msg.iNewsId,
+    id: Number(msg.iNewsId),
     title: msg.sTitle,
     date: msg.sIdxTime,
     author: msg.sAuthor,
     content: msg.sContent,
-    coverUrl: msg.sIMG.startsWith('//') ? `https:${msg.sIMG}` : msg.sIMG,
+    coverUrl: msg.sIMG?.startsWith('//') ? `https:${msg.sIMG}` : (msg.sIMG ?? ''),
     tagIds: msg.sTagIds
   };
+}
+
+export function originalArticle(id: number) {
+  return 'https://rocom.qq.com/web202507/sub/detail.html?newsid=' + id;
+}
+export async function weeklyNotice(fetchList = fetchAnnouncements) {
+  for (let page = 1; page <= 4; page++) {
+    const { items, totalPages } = await fetchList(CATEGORY_TAG_MAP.公告, page, 10);
+    const found = items.find(item => /(版本更新|更新公告|周更新|版本维护)/.test(item.title) && !/补偿|修复|延迟|预告|处罚/.test(item.title));
+
+    if (found) return found;
+    if (page >= totalPages) break;
+  }
+  throw new Error('近期未找到版本更新公告，请查看 /洛克公告 公告');
 }

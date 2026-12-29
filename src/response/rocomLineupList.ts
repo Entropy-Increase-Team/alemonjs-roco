@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import RocomLineupCard from '@src/img/views/RocomLineupCard';
 import { buildRocomLineupListText, getRocomLineupList } from '@src/model/rocomLineup';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
@@ -14,7 +15,7 @@ export default async () => {
   const statusMarkdown = Format.createMarkdown();
   const format = Format.create();
   const md = Format.createMarkdown();
-  const rawArgs = String(route.rawArgs ?? '').trim();
+  const rawArgs = route.rawArgs.join(' ').trim();
 
   try {
     statusMarkdown.addText('正在查询阵容助手，请稍后...');
@@ -23,29 +24,28 @@ export default async () => {
 
     const context = getWeGameUserContext(event);
     const result = await getRocomLineupList(context, rawArgs);
-    const img = await renderComponentIsHtmlToBuffer(RocomLineupCard, {
-      data: {
-        mode: 'list',
-        category: result.category,
-        pageNo: result.pageNo,
-        totalPages: result.totalPages,
-        lineups: result.lineups
-      }
-    });
 
-    if (typeof img === 'boolean') {
-      md.addText(buildRocomLineupListText(result));
-      format.addMarkdown(md);
-      void message.send({ format });
-
+    if (
+      await reply(message, undefined, () =>
+        renderComponentIsHtmlToBuffer(RocomLineupCard, {
+          data: {
+            mode: 'list',
+            category: result.category,
+            pageNo: result.pageNo,
+            totalPages: result.totalPages,
+            lineups: result.lineups
+          }
+        })
+      )
+    )
       return;
-    }
 
-    format.addImage(img);
-    void message.send({ format });
+    md.addText(buildRocomLineupListText(result));
+    format.addMarkdown(md);
+    await message.send({ format });
   } catch (error) {
     md.addText(`查询阵容失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    void message.send({ format });
+    await message.send({ format });
   }
 };

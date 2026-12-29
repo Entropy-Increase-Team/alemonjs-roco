@@ -1,3 +1,6 @@
+import metaData from './rocom/pet_meta.json';
+import skillData from './rocom/skill_list.json';
+import { forms, bySourceId, exactSpecies, normalizeName, speciesName } from './species';
 import type { Pet } from '@src/model/types';
 import { petList1 } from './pets1';
 import { petList10 } from './pets10';
@@ -24,29 +27,96 @@ export const allPets: Pet[] = [
   ...petList10
 ];
 
-/** 按名称查找宠物 (模糊匹配) */
-export function findPetByName(name: string): Pet | undefined {
-  const trimmed = name.trim();
+const local = new Map(allPets.map(p => [normalizeName(p.name), p]));
 
-  // 精确匹配
-  const exact = allPets.find(p => p.name === trimmed);
+const metadata: Record<string, { name: string; feature?: { name?: string; desc?: string }; skill_families?: Record<string, string> }> = metaData;
+const skillsById: Record<string, { name: string; desc: string; power: string; cost: string }> = skillData;
 
-  if (exact) {
-    return exact;
+function linkedSkills(mapping: Record<string, string>, existing: Pet['skills']) {
+  const rows = existing.slice();
+  const seen = new Set(rows.map(row => row.name));
+
+  for (const [id, element] of Object.entries(mapping)) {
+    const skill = skillsById[id];
+
+    if (!skill?.name || seen.has(skill.name)) continue;
+    const cost = Number(String(skill.cost).split(';')[0]);
+    const power = Number(String(skill.power).split(';')[0]);
+
+    if (!Number.isFinite(cost) || !Number.isFinite(power)) continue;
+    const variable = /;/.test(String(skill.cost) + String(skill.power));
+
+    rows.push({ name: skill.name, element, type: variable ? '动态数值（基础值）' : '关联技能', cost, power, desc: skill.desc ?? '' });
+    seen.add(skill.name);
   }
 
-  // 包含匹配
-  return allPets.find(p => p.name.includes(trimmed) || trimmed.includes(p.name));
+  return rows;
 }
+function fromSource(s: NonNullable<ReturnType<typeof exactSpecies>>): Pet {
+  const name = speciesName(s);
+  const key = normalizeName(name);
+  const group = forms.get(key) ?? [];
+  const entry = group[0] === s ? local.get(key) : undefined;
+  const meta = metadata[s.id]?.name === name ? metadata[s.id] : undefined;
+  const elements = [s.main_type?.localized.zh, s.sub_type?.localized.zh].filter((e): e is string => !!e);
 
-/** 按 ID 查找宠物 */
-export function findPetById(id: number): Pet | undefined {
-  return allPets.find(p => p.id === id);
+  return {
+    ...(entry ?? {
+      id: s.id,
+      name,
+      element: elements.length ? elements : ['未知'],
+      hp: s.base_hp,
+      atk: s.base_phy_atk,
+      mat: s.base_mag_atk,
+      def: s.base_phy_def,
+      mdf: s.base_mag_def,
+      spd: s.base_spd,
+      trait: { name: meta?.feature?.name ?? '', desc: meta?.feature?.desc ?? '' }
+    }),
+    skills: linkedSkills(meta?.skill_families ?? {}, entry?.skills ?? []),
+    sourceId: s.id,
+    form: s.form,
+    implemented: s.implemented,
+    variants: group.map(row => row.id)
+  };
+}
+export const catalog: Pet[] = [
+  ...allPets.map(p => {
+    const s = forms.get(normalizeName(p.name))?.[0];
+
+    return s ? fromSource(s) : p;
+  }),
+  ...Array.from(forms.entries())
+    .filter(([key]) => !local.has(key))
+    .map(([, group]) => fromSource(group[0]))
+];
+export function petCandidates(input: string) {
+  const key = normalizeName(input);
+
+  if (!key) return [];
+  const exact = exactSpecies(key);
+
+  if (exact) return [fromSource(exact)];
+  const entry = local.get(key) ?? allPets.find(p => String(p.id) === key);
+
+  if (entry) return catalog.filter(p => p.id === entry.id);
+
+  return catalog.filter(p => normalizeName(p.name).includes(key));
+}
+export function findPetByName(name: string) {
+  const matches = petCandidates(name);
+
+  return matches.length === 1 ? matches[0] : undefined;
+}
+export function findPetById(id: number) {
+  const s = bySourceId.get(id);
+
+  return s ? fromSource(s) : catalog.find(p => p.id === id);
 }
 
 /** 按属性过滤宠物 */
 export function filterPetsByElement(element: string): Pet[] {
-  return allPets.filter(p => {
+  return catalog.filter(p => {
     const el = p.element;
 
     return Array.isArray(el) ? el.includes(element) : el === element;
@@ -58,7 +128,7 @@ export function searchSkill(skillName: string): Array<{ pet: Pet; skill: Pet['sk
   const results: Array<{ pet: Pet; skill: Pet['skills'][number] }> = [];
   const trimmed = skillName.trim();
 
-  for (const pet of allPets) {
+  for (const pet of catalog) {
     for (const skill of pet.skills) {
       if (skill.name === trimmed || skill.name.includes(trimmed)) {
         results.push({ pet, skill });
@@ -66,7 +136,7 @@ export function searchSkill(skillName: string): Array<{ pet: Pet; skill: Pet['sk
     }
   }
 
-  return results;
+  return results.sort((a, b) => Number(b.skill.name === trimmed) - Number(a.skill.name === trimmed));
 }
 
 /** 获取宠物属性列表 (统一为数组) */

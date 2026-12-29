@@ -5,6 +5,9 @@ import { createTestApp } from 'alemonjs/testing';
 import { rocoExpose } from '../lib/expose/index.js';
 
 const expectedWrites = [
+  "refresh_credential",
+  'subscribe_reminder',
+  'unsubscribe_reminder',
   'bind_uid',
   'post_egg_exchange',
   'close_egg_exchange',
@@ -35,7 +38,7 @@ test('Expose uses real plugin/event context, validates contracts and denies unau
       return result.value;
     };
     const config = rocoExpose.getConfigs()[0];
-    assert.equal(Object.keys(config.actions).length, 55);
+    assert.equal(Object.keys(config.actions).length, 75);
     for (const [name, action] of Object.entries(config.actions)) {
       assert.ok(action.inputSchema, name);
       assert.ok(action.outputSchema, name);
@@ -64,6 +67,7 @@ test('Expose uses real plugin/event context, validates contracts and denies unau
     }
     for (const [action, input] of [
       ['get_config', {}],
+      ["preview_inactive_accounts",{}],["get_runtime_status",{}],
       ['update_plugin', {}],
       ['force_update_plugin', { confirm: true }],
       ['wait_login', { sessionId: 'foreign-session' }]

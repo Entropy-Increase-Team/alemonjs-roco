@@ -1,3 +1,4 @@
+import { serialQueue } from './tasks';
 import { setTimeout as delay } from 'node:timers/promises';
 import { storeKeys } from '@src/constants/storeKeys';
 import { isHttpOk, requestJson } from '@src/model/http';
@@ -221,24 +222,48 @@ async function getUserState(userKey: string): Promise<WeGameUserState> {
   );
 }
 
-async function setUserState(userKey: string, state: Partial<WeGameUserState>): Promise<WeGameUserState> {
-  const store = await getStore();
-  const current = store.users[userKey] ?? {
-    lastCredential: null,
-    updatedAt: ''
-  };
-  const next: WeGameUserState = {
-    ...current,
-    ...state,
-    updatedAt: new Date().toISOString()
-  };
+const accountQueue = serialQueue();
 
-  store.users[userKey] = next;
-  await writeRuntimeStore(storeKey, storeFileName, store);
+function setUserState(userKey: string, state: Partial<WeGameUserState>): Promise<WeGameUserState> {
+  return accountQueue(async () => {
+    const store = await getStore();
+    const current = store.users[userKey] ?? {
+      lastCredential: null,
+      updatedAt: ''
+    };
+    const next: WeGameUserState = {
+      ...current,
+      ...state,
+      updatedAt: new Date().toISOString()
+    };
 
-  return next;
+    store.users[userKey] = next;
+    await writeRuntimeStore(storeKey, storeFileName, store);
+
+    return next;
+  });
 }
 
+export class WeGameAccessError extends Error {}
+let lastDenied = '';
+
+function checkAccess(status: number) {
+  if (status !== 401 && status !== 403) return;
+  lastDenied = 'HTTP ' + status + ' · ' + new Date().toISOString();
+  throw new WeGameAccessError('WeGame 未授权（HTTP ' + status + '），请检查服务权限和账号登录状态');
+}
+export async function accessReport() {
+  const config = await readWeGameConfig();
+  const fields = [
+    ['服务地址', config.base_url],
+    ['API Key', config.api_key],
+    ['客户端 ID', config.client_id]
+  ];
+
+  return ['WeGame 配置', ...fields.map(([name, value]) => name + (value ? ' 已设置' : ' 未设置')), '本次启动最近拒绝记录 · ' + (lastDenied || '暂无')].join(
+    '\n'
+  );
+}
 function createRequestError(message: string): Error {
   return new Error(message);
 }
@@ -291,6 +316,7 @@ async function request<T>(
     signal: options.signal
   });
 
+  checkAccess(response.status);
   const body = response.data ?? null;
 
   if (!isHttpOk(response.status)) {
@@ -455,6 +481,7 @@ export async function requestWeGameEnvelope(
     timeout: options.timeout && options.timeout > 0 ? options.timeout : config.request_timeout_ms
   });
 
+  checkAccess(response.status);
   const body = response.data ?? null;
 
   if (!isHttpOk(response.status)) {
@@ -794,4 +821,50 @@ export async function resolveActiveWeGameCredential(context: WeGameContext): Pro
     credential,
     binding
   };
+}
+
+export async function credentialReport(context: WeGameContext, refresh = false) {
+  const accounts = await getWeGameBindings(context.userIdentifier).catch(() => null);
+
+  if (!accounts) return '绑定服务暂不可用，未改动本地凭据';
+  const active = pickActiveBinding(accounts);
+
+  if (refresh) {
+    if (!active?.isValid || !active.frameworkToken) return '当前没有可同步的有效绑定，请重新登录';
+    await setUserState(context.userKey, { lastCredential: bindingToCredential(active) });
+  }
+  const saved = await getSavedCredential(context.userKey);
+  const state = !saved
+    ? '未缓存'
+    : !saved.isValid
+      ? '已标记失效'
+      : !active?.isValid
+        ? '无有效绑定'
+        : saved.frameworkToken === active.frameworkToken
+          ? '与当前绑定一致'
+          : '与当前绑定不同';
+
+  return [
+    refresh ? '已同步本人绑定' : '本人账号诊断',
+    '有效绑定 ' + accounts.filter(b => b.isValid).length + ' / ' + accounts.length,
+    '本地凭据 · ' + state,
+    active?.isValid ? '登录方式 · ' + formatLoginType(active.loginType) : '请重新登录'
+  ].join('\n');
+}
+export async function inactiveReport() {
+  const states = Object.values((await getStore()).users);
+  const invalid = states.filter(s => s.lastCredential?.isValid === false);
+  const dates = invalid
+    .map(s => s.updatedAt?.slice(0, 10))
+    .filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    .sort();
+
+  return [
+    '失效账号预览 · 仅本地标记',
+    '本地记录 ' + states.length + ' · 已标记失效 ' + invalid.length,
+    dates.length ? '最早更新 ' + dates[0] + ' · 最近更新 ' + dates[dates.length - 1] : '',
+    '未删除任何绑定或凭据'
+  ]
+    .filter(Boolean)
+    .join('\n');
 }

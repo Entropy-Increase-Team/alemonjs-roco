@@ -1,3 +1,4 @@
+import {recordRealtimePrices, merchantHistory, merchantHistoryPage, lookupLoggedPrice} from '../lib/model/rocomMerchantRealtime.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -60,6 +61,15 @@ test('real Expose business flows with isolated backend and persistence', async t
         res.end(JSON.stringify({ code, message: code ? 'fixture rejection' : '', data }));
       }
     };
+    if (user === 'denied' && url.pathname.endsWith('/rankings/glass')) {
+      res.writeHead(401, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({message:'SECRET-hidden'}));
+    }
+    if(url.pathname.endsWith('/profile/role')&&req.headers['x-framework-token']==='SECRET-panel')return send({role:{id:'777'}});
+    if(url.pathname.endsWith('/battle/pets')&&req.headers['x-framework-token']==='SECRET-panel'){
+ const pets=url.searchParams.get('pet_subset')==='0'?[{pet_name:'火花',pet_gid:'789',pet_level:50}]:[];
+ return send({pets,total:pets.length,role_id:'777'});
+ }
     if (url.pathname === '/api/v1/user/bindings') {
       if (failSync) {
         failSync = false;
@@ -103,7 +113,21 @@ test('real Expose business flows with isolated backend and persistence', async t
       bindings.set(user, [{ id: `login-${user}`, frameworkToken: `SECRET-${user}`, nickname: user, isPrimary: true }]);
       return send({ frameworkToken: `SECRET-${user}`, role: { id: '123', name: user } });
     }
+    if (url.pathname.endsWith('/merchant/info') && url.searchParams.has('shop_id')) {
+      return send({ shop: { shop_id: '3009', name: '魔法商店' }, goods: [{ goods_id: 7, price: { real: { amount: 50 } } }], goods_mapping: [{ goods_id: 7, goods_name: '魔法石' }] });
+    }
+    if (/rankings\/(glass|shining)$/.test(url.pathname)) {
+      return send({items:[{rank:1,player_name:'小洛克',collected_shining_pet_count:32,collected_glass_pet_count:20}],current:{rank:12,uid:'777',player_name:'洛洛'}});
+    }
+    if (req.headers['x-framework-token'] === 'SECRET-service') {
+      if (url.pathname.endsWith('/social/friendship')) return send({user_list:[{user_id:123,status:7},{user_id:456,status:9}]});
+      if (url.pathname.endsWith('/activity/student-state')) return send({certified:true,game_certified:false});
+      if (url.pathname.endsWith('/activity/perks')) return send({cards:[{name:'学生礼包',count:2,state:1}]});
+    }
     if (url.pathname.endsWith('/merchant/info')) return send({ random_goods: [{ id: 1, goods_name: '国王球', item_id: 12, item_num: 1 }] });
+    if (url.pathname.endsWith('/egg-exchanges/p1/review-status')) return send({ review_reason: '已核实' });
+    if (url.pathname.endsWith('/egg-exchange-events') && url.searchParams.get('after_event_id') === '10')
+      return send({ items: [{ event_id: '11', post: { have_text: '火花', want_text: '水蓝蓝' } }], next_event_id: '11' });
     if (url.pathname.endsWith('/egg-exchanges') && req.method === 'POST') {
       if (body.have_text === 'reject') return send({}, 1);
       const post = { post_id: `p${posts.length + 1}`, ...body, user };
@@ -130,6 +154,7 @@ test('real Expose business flows with isolated backend and persistence', async t
   await once(server, 'listening');
   const app = createTestApp({
     config: {
+      master_id: ['local-admin'],
       'alemonjs-roco': {
         expose: { allowed_callers: ['caller'] },
         wegame: {
@@ -160,6 +185,75 @@ test('real Expose business flows with isolated backend and persistence', async t
   };
   try {
     await app.mount({ expose: rocoExpose }, {}, 'alemonjs-roco');
+    await t.test('主人诊断只公开配置存在性与拒绝状态，不泄露凭据和响应正文', async () => {
+      const denied = await call('get_glass_ranking', {}, {user:'denied'});
+      assert.equal(denied.ok,false);
+      assert.match(JSON.stringify(denied),/401/);
+      assert.equal((await call('get_runtime_status')).ok,false);
+      const report = success(await call('get_runtime_status', {}, {user:'local-admin'})).text;
+      assert.match(report,/HTTP 401/);
+      assert.match(report,/API Key 已设置/);
+      assert.doesNotMatch(report,/TEST_KEY|127.0.0.1|SECRET-/);
+    });
+    await t.test('商店、排行、好友和学生查询隔离账号及返回范围', async () => {
+      const opts = { user: 'service' };
+      assert.equal((await call('get_friendship', { args: '123' }, opts)).ok, false);
+      bindings.set('service', [{ id: 's', frameworkToken: 'SECRET-service', isValid: true, isPrimary: true }]);
+      assert.match(success(await call('get_ingame_shop', {}, opts)).text, /魔法石.*50/);
+      assert.equal((await call('get_ingame_shop', { args: '3010' }, opts)).ok, false);
+      assert.match(success(await call('get_shining_ranking', { args: 'UID777' }, opts)).text, /洛洛[\s\S]*32 只/);
+      assert.match(success(await call('get_glass_ranking', {}, opts)).text, /20 只/);
+      assert.equal((await call('get_glass_ranking', { args: '第6页' }, opts)).ok, false);
+      const friends = success(await call('get_friendship', { args: '123' }, opts)).text;
+      assert.match(friends, /123.*状态码 7/);
+      assert.doesNotMatch(friends, /456/);
+      assert.match(success(await call('get_student_perks', { args: '101 0' }, opts)).text, /已认证.*未认证[\s\S]*学生礼包/);
+    });
+    await t.test('本人凭据同步、面板授权与无敏感信息回显',async()=>{
+ const opts={user:'panel'};
+ bindings.set('panel',[{id:'p',roleId:'777',frameworkToken:'SECRET-panel',isValid:true,isPrimary:true}]);
+ assert.match(success(await call('get_credential_status',{},opts)).text,/未缓存/);
+ assert.match(success(await call('refresh_credential',{},opts)).text,/已同步/);
+ assert.match(success(await call('get_credential_status',{},opts)).text,/一致/);
+ assert.match(success(await call('get_pet_panel',{args:'GID789 UID777'},opts)).text,/火花/);
+ assert.equal((await call('get_pet_panel',{args:'UID778'},opts)).ok,false);
+ bindings.get('panel')[0].isValid=false;
+ assert.equal((await call('get_pet_panel',{args:'UID777'},opts)).ok,false);
+ });
+ await t.test('不同用户不得取消同群他人的订阅，私聊与群聊隔离',async()=>{
+ const opts={user:'anna',group:'room'};
+ const target='菜园 123';
+ success(await call('subscribe_reminder',{target},opts));
+ assert.match(success(await call('list_reminders',{},opts)).text,/菜园/);
+ assert.match(success(await call('list_reminders',{}, {user:'anna'})).text,/暂无/);
+ assert.equal((await call('unsubscribe_reminder',{target},{...opts,user:'bob'})).ok,false);
+ success(await call('unsubscribe_reminder',{target},opts));
+ assert.match(success(await call('list_reminders',{},opts)).text,/暂无/);
+ });
+ await t.test('商人并发轮次记价和重点筛选',async()=>{
+ const entry={goods_id:1,goods_name:'国王球',price:300,buy_limit_num:2,round:1};
+ await Promise.all([recordRealtimePrices([entry]),recordRealtimePrices([{...entry,price:200,round:2}]),recordRealtimePrices([{...entry,goods_id:2,goods_name:'测试商品'}])]);
+ const result=success(await call('get_merchant_history')).text;
+ assert.match(result,/第1轮/);assert.match(result,/第2轮/);assert.doesNotMatch(result,/测试商品/);
+ assert.match(success(await call('get_merchant_history',{args:'测试商品'})).text,/测试商品/);
+ });
+    await t.test('商人按北京时间跨日归档、保留 30 天并支持翻页', async () => {
+      const history = async (args, now) => (await app.invoke(event('alice'), () => merchantHistory(args, now), 'caller')).value;
+      const before = new Date('2030-01-01T15:59:59Z');
+      const after = new Date('2030-01-01T16:00:00Z');
+      const entry = { goods_id: 320, goods_name: '国王球', price: 75, round: 1 };
+      await recordRealtimePrices([entry], before);
+      assert.match(await history('昨天 全部', after), /2030-01-01.*价格 75/);
+      await recordRealtimePrices(Array.from({ length: 21 }, (_, i) => ({ ...entry, goods_id: 320 + i, price: 120 + i })), after);
+      assert.match(await history('2030-01-01 国王球', after), /价格 75/);
+      assert.doesNotMatch(await history('今天 全部', after), /价格 75/);
+      assert.match(await history('今天 全部 第2页', after), /价格 140/);
+      const page = (await app.invoke(event('alice'), () => merchantHistoryPage('今天 全部', after), 'caller')).value;
+      assert.deepEqual(page.buttons[0], ['下一页', '/洛克商人历史 2030-01-02 全部 第2页']);
+      assert.match(await history('全部 第2页', new Date('2030-01-30')), /价格 75/);
+      assert.doesNotMatch(await history('全部 第2页', new Date('2030-01-31')), /价格 75/);
+      assert.equal(await lookupLoggedPrice(320), null);
+    });
     await t.test('binding IDs survive reorder, retries after committed deletion cannot delete another account', async () => {
       bindings.set('alice', [
         { id: 'a', frameworkToken: 'SECRET-a', nickname: 'A' },
@@ -293,6 +387,10 @@ test('real Expose business flows with isolated backend and persistence', async t
       const subscribed = success(await call('subscribe_egg_exchange', { want_text: '火花' })).data;
       assert.equal(subscribed.subscriptionId, 's3');
       assert.equal(success(await call('get_egg_subscriptions')).data.subscriptions.find(item => item.id === 's3').filters.want_text, '火花');
+      assert.match(success(await call('get_egg_review', { id: 'p1' })).text, /已核实/);
+      assert.equal((await call('get_egg_review', { id: 'p1' }, { user: 'other' })).ok, false);
+      assert.match(success(await call('get_egg_events', { id: 's3', after: '10' })).text, /火花.*水蓝蓝[\s\S]*换蛋事件 s3 11/);
+      assert.equal((await call('get_egg_events', { id: 'missing' })).ok, false);
       const partial = success(await call('unsubscribe_egg_exchange'));
       assert.equal(partial.status, 'partial');
       assert.deepEqual(partial.removed, ['s1', 's3']);
@@ -334,6 +432,21 @@ test('real Expose business flows with isolated backend and persistence', async t
       const remaining = JSON.parse(await readFile('.data/runtime-store/rocom-merchant-subscriptions.json', 'utf8'));
       assert.equal(remaining['bot-a:g1'], undefined);
       assert.ok(remaining['bot-a:g2']);
+    });
+    await t.test('家园蛋旧轮询不能覆盖重新订阅后的进度', async () => {
+      const eggs = await import('../lib/model/rocomEggSubscription.js');
+      const opts = { group: 'renew' };
+      success(await call('subscribe_home', { uid: '123' }, opts));
+      const read = async () => (await eggs.getEggSubscriptionsByTarget('bot-a', 'renew', eggs.TARGET_GROUP))[0];
+      const old = await read();
+      success(await call('unsubscribe_home', {}, opts));
+      success(await call('subscribe_home', { uid: '123' }, opts));
+      const current = await read();
+      assert.notEqual(current.revision, old.revision);
+      await eggs.batchUpdateEggSubscriptions([{ key: old.key, revision: old.revision, last_pushed_egg_count: 8 }]);
+      assert.equal((await read()).last_pushed_egg_count, 0);
+      await eggs.batchUpdateEggSubscriptions([{ key: current.key, revision: current.revision, last_pushed_egg_count: 2 }]);
+      assert.equal((await read()).last_pushed_egg_count, 2);
     });
     await t.test('home subscription persistence is isolated by group, bot and private user', async () => {
       for (const options of [{ group: 'g1' }, { group: 'g2' }, { group: 'g1', bot: 'bot-b' }, { user: 'alice' }, { user: 'bob' }]) {

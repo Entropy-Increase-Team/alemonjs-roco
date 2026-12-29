@@ -224,3 +224,57 @@ export function parseExchangePageArg(raw: string): number {
 
   return pageNo;
 }
+
+function validateExchangeId(id: string) {
+  if (!/^[\w-]{1,100}$/.test(id)) throw new Error('请输入正确的帖子或订阅编号');
+}
+export async function eggReview(user: string, id: string) {
+  validateExchangeId(id);
+  if (!user) throw new Error('缺少当前用户');
+  const mine = await fetchMyEggExchanges(user);
+
+  if (!Array.isArray(mine.items) || !mine.items.some(row => String(row.post_id) === id)) throw new Error('我的换蛋帖中未找到此编号');
+  const data = await requestWeGame<Record<string, unknown>>('/api/v1/games/rocom/community/egg-exchanges/' + id + '/review-status', {
+    method: 'GET',
+    params: { user_identifier: user },
+    headers: { 'X-User-Identifier': user }
+  });
+  const post = (data.post ?? data) as Record<string, unknown>;
+
+  return [buildMyPostsText([{ ...post, post_id: id }]), post.review_reason ? '审核说明：' + post.review_reason : ''].filter(Boolean).join('\n');
+}
+export function exchangeEventsText(data: Record<string, unknown>, id: string) {
+  const rows = Array.isArray(data.items) ? data.items : [];
+  const lines = rows.map(
+    r =>
+      '#' +
+      r.event_id +
+      ' · ' +
+      formatPostTime(r.created_at) +
+      ' · ' +
+      (r.post?.have_text || '未填写') +
+      ' → ' +
+      (r.post?.want_text || '未填写') +
+      ' · 帖子 ' +
+      (r.post?.post_id ?? '-')
+  );
+  const next = normalizeText(data.next_event_id);
+  const command = next && /^[\w-]{1,100}$/.test(next) ? '/洛克换蛋事件 ' + id + ' ' + next : '';
+
+  return { text: [lines.length ? '换蛋匹配记录' : '暂无新匹配', ...lines, command ? '从此处继续 ' + command : ''].filter(Boolean).join('\n'), command };
+}
+export async function eggEvents(user: string, id: string, after = '') {
+  validateExchangeId(id);
+  if (after) validateExchangeId(after);
+  if (!user) throw new Error('缺少当前用户');
+  const mine = await fetchEggExchangeSubscriptions(user);
+
+  if (!Array.isArray(mine.subscriptions) || !mine.subscriptions.some(row => String(row.subscription_id) === id)) throw new Error('我的换蛋订阅中未找到此编号');
+  const data = await requestWeGame<Record<string, unknown>>('/api/v1/games/rocom/community/egg-exchange-events', {
+    method: 'GET',
+    params: { user_identifier: user, subscription_id: id, limit: '10', ...(after ? { after_event_id: after } : {}) },
+    headers: { 'X-User-Identifier': user }
+  });
+
+  return exchangeEventsText(data, id);
+}

@@ -1,4 +1,4 @@
-import { allPets } from '../lib/data/index.js';
+import { catalog } from '../lib/data/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
@@ -12,6 +12,7 @@ import { manage, withArtwork } from '../lib/model/materials.js';
 import { createTestApp } from 'alemonjs/testing';
 test('分类导航、精灵别名和主人限制', async t => {
   const a = createTestApp();
+  a.actions.on('media.resource.capabilities', () => [{ code: 4000, message: 'unsupported' }]);
   let html = '';
   t.mock.method(Playwright.prototype, 'render', async content => {
     html = content;
@@ -32,7 +33,10 @@ test('分类导航、精灵别名和主人限制', async t => {
     for (const command of home.commands) assert.ok(html.includes(command), command);
     for (const cmd of home.commands.slice(6)) assert.ok((await send(cmd)).commands.includes('/洛克帮助'), cmd);
     for (const cmd of ['/火花技能', '/洛克图鉴 迪莫', '＃迪莫图鉴']) {
-      assert.equal((await send(cmd)).text, '', cmd);
+      assert.ok(
+        (await send(cmd)).commands.some(c => c.startsWith('/洛克查蛋 ')),
+        cmd
+      );
       assert.ok(html.includes(cmd.includes('火花') ? '火花' : '迪莫'));
     }
     await send('/洛克技能 猛烈撞击');
@@ -41,7 +45,8 @@ test('分类导航、精灵别名和主人限制', async t => {
     await send('/洛克宠物 火');
     assert.ok(html.includes('火花') && !html.includes('水蓝蓝'));
     await send('/洛克宠物 全部');
-    assert.equal((html.match(/class="tile"/g) ?? []).length, allPets.length);
+    assert.equal((html.match(/class="tile"/g) ?? []).length, 20);
+    assert.ok(html.includes(String(catalog.length)));
     const text = await a.run(async () => (await guide('完整')).text);
     assert.match(text, /洛克配种/);
   } finally {

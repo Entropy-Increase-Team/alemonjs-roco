@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import RocomHomePetsCard from '@src/img/views/RocomHomePetsCard';
 import RocomHomePetDetailCard from '@src/img/views/RocomHomePetDetailCard';
 import { getRocomHomePetDetail, getRocomHomePets } from '@src/model/rocomHomePets';
@@ -40,38 +41,26 @@ export default async () => {
       void message.send({ format: statusFormat });
 
       const result = await getRocomHomePetDetail(context, uid, petGid, npcId);
-      const img = await renderComponentIsHtmlToBuffer(RocomHomePetDetailCard, { data: result.renderData });
 
-      if (typeof img === 'boolean') {
-        md.addText(`未获取到家园精灵完整数据（UID：${result.renderData.uid}）。请确认目标玩家在线、家园可访问，或稍后重试。`);
-        format.addMarkdown(md);
-        void message.send({ format });
+      if (await reply(message, undefined, () => renderComponentIsHtmlToBuffer(RocomHomePetDetailCard, { data: result.renderData }))) return;
 
-        return;
-      }
-
-      format.addImage(img);
-      void message.send({ format });
+      md.addText(`未获取到家园精灵完整数据（UID：${result.renderData.uid}）。请确认目标玩家在线、家园可访问，或稍后重试。`);
+      format.addMarkdown(md);
+      await message.send({ format });
 
       return;
     }
 
     const result = await getRocomHomePets(context, uid);
-    const img = await renderComponentIsHtmlToBuffer(RocomHomePetsCard, { data: result.renderData });
 
-    if (typeof img === 'boolean') {
-      md.addText(`家园精灵（UID：${result.renderData.uid}）：共 ${result.renderData.total} 只，可收蛋 ${result.renderData.eggCount} 只。`);
-      format.addMarkdown(md);
-      void message.send({ format });
+    if (await reply(message, undefined, () => renderComponentIsHtmlToBuffer(RocomHomePetsCard, { data: result.renderData }))) return;
 
-      return;
-    }
-
-    format.addImage(img);
-    void message.send({ format });
+    md.addText(`家园精灵（UID：${result.renderData.uid}）：共 ${result.renderData.total} 只，可收蛋 ${result.renderData.eggCount} 只。`);
+    format.addMarkdown(md);
+    await message.send({ format });
   } catch (error) {
     md.addText(`查询家园精灵失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    void message.send({ format });
+    await message.send({ format });
   }
 };

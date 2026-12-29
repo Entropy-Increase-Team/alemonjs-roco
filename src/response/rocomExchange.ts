@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import { buildRocomExchangeText, getRocomExchangeHall } from '@src/model/rocomExchange';
 import RocomExchangeCard from '@src/img/views/RocomExchangeCard';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
@@ -25,26 +26,21 @@ export default async () => {
     const context = getWeGameUserContext(event);
     const result = await getRocomExchangeHall(context, rawArgs);
 
-    const img = await renderComponentIsHtmlToBuffer(RocomExchangeCard, {
-      data: result
-    });
-
-    if (typeof img === 'boolean') {
-      md.addText(buildRocomExchangeText(result));
-      format.addMarkdown(md);
-      void message.send({ format });
-
+    if (
+      await reply(message, undefined, () =>
+        renderComponentIsHtmlToBuffer(RocomExchangeCard, {
+          data: result
+        })
+      )
+    )
       return;
-    }
 
-    format.addImage(img);
+    md.addText(buildRocomExchangeText(result));
+    format.addMarkdown(md);
+    await message.send({ format });
   } catch (error) {
     md.addText(`查询交换大厅失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    void message.send({ format });
-
-    return;
+    await message.send({ format });
   }
-
-  void message.send({ format });
 };

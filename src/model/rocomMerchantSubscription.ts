@@ -1,3 +1,8 @@
+import { sendDirect } from './direct';
+import { randomUUID } from 'node:crypto';
+import { DeliveryError } from './monitor';
+import { accepted } from './reply';
+import { serialQueue, singleFlight } from './tasks';
 /*
  * 说明：后端 payload 字段大量为 unknown，字符串兜底链刻意使用 ||（空字符串同样视为缺失），
  * 因此关闭 prefer-nullish-coalescing 检查。
@@ -9,7 +14,7 @@ import { buildRocomMerchantRoundCardData, fetchRocomMerchantMergedInfo } from '@
 import { describeMerchantItems, getMerchantCatalog, resolveMerchantSelection } from '@src/model/rocomMerchantCatalog';
 import { readRuntimeStore, writeRuntimeStore } from '@src/model/runtimeStore';
 import { readRocomConfig } from '@src/model/wegameResource';
-import { Format, MessageDirect } from 'alemonjs';
+import { Format } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 
 type MerchantSubscription = {
@@ -22,6 +27,9 @@ type MerchantSubscription = {
   last_push_round: string;
   last_matched_items: string[];
   updated_by: string;
+  platform: string;
+  destination: string;
+  revision: string;
   updated_at: string;
 };
 
@@ -103,6 +111,9 @@ function normalizeSubscription(key = '', payload: Record<string, unknown> = {}):
     last_push_round: normalizeText(payload.last_push_round ?? payload.lastPushRound),
     last_matched_items: normalizeItems(payload.last_matched_items ?? payload.lastMatchedItems),
     updated_by: normalizeText(payload.updated_by ?? payload.updatedBy),
+    platform: normalizeText(payload.platform),
+    destination: normalizeText(payload.destination),
+    revision: normalizeText(payload.revision) || 'legacy',
     updated_at: normalizeText(payload.updated_at ?? payload.updatedAt ?? new Date().toISOString())
   };
 }
@@ -121,13 +132,17 @@ export function getAllMerchantSubscriptions(): Promise<Record<string, MerchantSu
   return readAllSubscriptions();
 }
 
-export async function upsertMerchantSubscription(key: string, payload: Record<string, unknown>): Promise<MerchantSubscription> {
-  const all = await readAllSubscriptions();
+const enqueue = serialQueue();
 
-  all[key] = normalizeSubscription(key, payload);
-  await writeAllSubscriptions(all);
+export function upsertMerchantSubscription(key: string, payload: Record<string, unknown>): Promise<MerchantSubscription> {
+  return enqueue(async () => {
+    const all = await readAllSubscriptions();
 
-  return all[key];
+    all[key] = normalizeSubscription(key, { ...payload, revision: randomUUID() });
+    await writeAllSubscriptions(all);
+
+    return all[key];
+  });
 }
 
 function getEventValue(event: { current: Record<string, unknown> }, keys: string[]): string {
@@ -228,6 +243,8 @@ export async function subscribeRocomMerchantResult(
 
   await upsertMerchantSubscription(key, {
     ...previous,
+    platform: getEventValue(event, ['Platform']),
+    destination: getEventValue(event, ['SpaceId']),
     group_id: scope.groupId,
     bot_id: scope.botId,
     mention_all: mentionAll,
@@ -278,20 +295,22 @@ export async function subscribeRocomMerchant(event: { current: Record<string, un
   return (await subscribeRocomMerchantResult(event, rawArgs)).text;
 }
 
-export async function unsubscribeRocomMerchant(event: { current: Record<string, unknown> }): Promise<string> {
-  const scope = resolveMerchantScope(event);
-  const key = buildMerchantSubscriptionKey(scope.botId, scope.groupId);
-  const all = await readAllSubscriptions();
+export function unsubscribeRocomMerchant(event: { current: Record<string, unknown> }): Promise<string> {
+  return enqueue(async () => {
+    const scope = resolveMerchantScope(event);
+    const key = buildMerchantSubscriptionKey(scope.botId, scope.groupId);
+    const all = await readAllSubscriptions();
 
-  if (!all[key]) {
-    return '本群当前没有远行商人订阅。';
-  }
+    if (!all[key]) {
+      return '本群当前没有远行商人订阅。';
+    }
 
-  const { [key]: _removed, ...rest } = all;
+    const { [key]: _removed, ...rest } = all;
 
-  await writeAllSubscriptions(rest);
+    await writeAllSubscriptions(rest);
 
-  return '已取消本群远行商人订阅。';
+    return '已取消本群远行商人订阅。';
+  });
 }
 
 async function sendMerchantSubscriptionMessage(
@@ -299,7 +318,7 @@ async function sendMerchantSubscriptionMessage(
   matchedItems: string[],
   roundInfo: { current: number | null; total: number; countdown: string },
   image: Buffer | null
-) {
+): Promise<void> {
   const format = Format.create();
   const md = Format.createMarkdown();
 
@@ -319,13 +338,20 @@ async function sendMerchantSubscriptionMessage(
     format.addImage(image);
   }
 
-  await MessageDirect.create().sendToChannel({
-    SpaceId: subscription.group_id,
-    format
-  });
+  const send = () =>
+    sendDirect(
+      { bot: subscription.bot_id, platform: subscription.platform, destination: subscription.destination, private: false, target: subscription.group_id },
+      format
+    );
+
+  if (!accepted(await send().catch(() => false))) {
+    if (image) return sendMerchantSubscriptionMessage(subscription, matchedItems, roundInfo, null);
+    throw new Error('平台未确认商人提醒');
+  }
 }
 
-export async function checkRocomMerchantSubscriptions(): Promise<void> {
+export const checkRocomMerchantSubscriptions = singleFlight(poll);
+async function poll(): Promise<void> {
   const subscriptions = await getAllMerchantSubscriptions();
   const entries = Object.entries(subscriptions);
 
@@ -355,6 +381,8 @@ export async function checkRocomMerchantSubscriptions(): Promise<void> {
     logger.warn(`[rocom] 远行商人订阅图片渲染失败：${error instanceof Error ? error.message : error}`);
   }
 
+  let rejected = 0;
+
   for (const [key, subscription] of entries) {
     if (normalizeText(subscription.last_push_round) === roundInfo.roundId) {
       continue;
@@ -376,15 +404,36 @@ export async function checkRocomMerchantSubscriptions(): Promise<void> {
     }
 
     try {
+      if (!(await enqueue(async () => (await readAllSubscriptions())[key]?.revision === subscription.revision))) continue;
       await sendMerchantSubscriptionMessage(subscription, matchedItems, roundInfo, image);
-      await upsertMerchantSubscription(key, {
-        ...subscription,
-        last_push_round: roundInfo.roundId,
-        last_matched_items: matchedItems,
-        updated_at: new Date().toISOString()
+      await enqueue(async () => {
+        const all = await readAllSubscriptions();
+        const current = all[key];
+
+        if (current?.revision !== subscription.revision) return;
+        all[key] = { ...current, last_push_round: roundInfo.roundId, last_matched_items: matchedItems, updated_at: new Date().toISOString() };
+        await writeAllSubscriptions(all);
       });
     } catch (error) {
+      rejected++;
       logger.warn(`[rocom] 远行商人订阅推送失败：${subscription.group_id} ${error instanceof Error ? error.message : error}`);
     }
   }
+  if (rejected) throw new DeliveryError(rejected, 0);
+}
+
+export async function merchantStatus(event: { current: Record<string, unknown> }) {
+  const { botId, groupId } = resolveMerchantScope(event);
+  const sub = (await getAllMerchantSubscriptions())[buildMerchantSubscriptionKey(botId, groupId)];
+
+  if (!sub) return '本群当前没有远行商人订阅。';
+  const items = sub.mode === 'all' ? '全部商品' : (sub.items.length ? sub.items : await getDefaultMerchantItems()).join('、');
+
+  return [
+    '本群远行商人订阅',
+    items,
+    '提醒全体：' + (sub.mention_all ? '开' : '关'),
+    '最近推送：' + (sub.last_push_round || '暂无'),
+    '命中：' + (sub.last_matched_items.join('、') || '暂无')
+  ].join('\n');
 }

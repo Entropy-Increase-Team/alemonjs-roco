@@ -1,3 +1,8 @@
+import { sendDirect } from './direct';
+import { randomUUID } from 'node:crypto';
+import { DeliveryError } from './monitor';
+import { accepted } from './reply';
+import { serialQueue, singleFlight } from './tasks';
 /*
  * 说明：后端 payload 字段大量为 unknown，字符串兜底链刻意使用 ||（空字符串同样视为缺失），
  * 因此关闭 prefer-nullish-coalescing 检查。
@@ -5,7 +10,7 @@
 import { storeKeys } from '@src/constants/storeKeys';
 import { requestWeGame } from '@src/model/wegameAccount';
 import { readRuntimeStore, writeRuntimeStore } from '@src/model/runtimeStore';
-import { Format, MessageDirect } from 'alemonjs';
+import { Format } from 'alemonjs';
 
 export const TARGET_GROUP = 'group';
 export const TARGET_PRIVATE = 'private';
@@ -25,6 +30,9 @@ export type EggSubscription = {
   last_push_time: string;
   last_check_time: string;
   updated_by: string;
+  platform: string;
+  destination: string;
+  revision: string;
   updated_at: string;
 };
 
@@ -104,6 +112,9 @@ function normalizeSubscription(key: string, payload: Record<string, unknown> = {
     last_push_time: normalizeText(payload.last_push_time ?? payload.lastPushTime),
     last_check_time: normalizeText(payload.last_check_time ?? payload.lastCheckTime),
     updated_by: normalizeText(payload.updated_by ?? payload.updatedBy),
+    platform: normalizeText(payload.platform),
+    destination: normalizeText(payload.destination),
+    revision: normalizeText(payload.revision) || 'legacy',
     updated_at: normalizeText(payload.updated_at ?? payload.updatedAt ?? new Date().toISOString())
   };
 }
@@ -118,27 +129,33 @@ async function writeAllSubscriptions(payload: Record<string, EggSubscription>): 
   await writeRuntimeStore(subscriptionStoreKey, subscriptionStoreFileName, payload);
 }
 
-export async function upsertEggSubscription(key: string, payload: Record<string, unknown>): Promise<EggSubscription> {
-  const all = await readAllSubscriptions();
+const enqueue = serialQueue();
 
-  all[key] = normalizeSubscription(key, { ...(all[key] ?? {}), ...payload });
-  await writeAllSubscriptions(all);
+export function upsertEggSubscription(key: string, payload: Record<string, unknown>): Promise<EggSubscription> {
+  return enqueue(async () => {
+    const all = await readAllSubscriptions();
 
-  return all[key];
+    all[key] = normalizeSubscription(key, { ...(all[key] ?? {}), ...payload, revision: randomUUID(), updated_at: new Date().toISOString() });
+    await writeAllSubscriptions(all);
+
+    return all[key];
+  });
 }
 
-export async function deleteEggSubscription(key: string): Promise<boolean> {
-  const all = await readAllSubscriptions();
+export function deleteEggSubscription(key: string): Promise<boolean> {
+  return enqueue(async () => {
+    const all = await readAllSubscriptions();
 
-  if (!all[key]) {
-    return false;
-  }
+    if (!all[key]) {
+      return false;
+    }
 
-  const { [key]: _removed, ...rest } = all;
+    const { [key]: _removed, ...rest } = all;
 
-  await writeAllSubscriptions(rest);
+    await writeAllSubscriptions(rest);
 
-  return true;
+    return true;
+  });
 }
 
 export async function getEggSubscriptionsByTarget(botId: string, targetId: string, targetType: string): Promise<EggSubscription[]> {
@@ -153,20 +170,22 @@ export function getAllEggSubscriptions(): Promise<Record<string, EggSubscription
   return readAllSubscriptions();
 }
 
-export async function batchUpdateEggSubscriptions(updates: Array<{ key: string } & Partial<Omit<EggSubscription, 'key'>>>): Promise<void> {
-  const all = await readAllSubscriptions();
+export function batchUpdateEggSubscriptions(updates: Array<{ key: string } & Partial<Omit<EggSubscription, 'key'>>>): Promise<void> {
+  return enqueue(async () => {
+    const all = await readAllSubscriptions();
 
-  for (const update of updates) {
-    const current = all[update.key];
+    for (const update of updates) {
+      const current = all[update.key];
 
-    if (!current) {
-      continue;
+      if (!current || current.revision !== update.revision) {
+        continue;
+      }
+
+      all[update.key] = normalizeSubscription(update.key, { ...current, ...update });
     }
 
-    all[update.key] = normalizeSubscription(update.key, { ...current, ...update });
-  }
-
-  await writeAllSubscriptions(all);
+    await writeAllSubscriptions(all);
+  });
 }
 
 export function isMentionAllToken(token: string): boolean {
@@ -371,101 +390,113 @@ async function sendSubscriptionMessage(subscription: EggSubscription, lines: str
   md.addText(lines.join('\n'));
   format.addMarkdown(md);
 
-  await MessageDirect.create().sendToChannel({
-    SpaceId: subscription.target_type === TARGET_PRIVATE ? subscription.user_id : subscription.group_id,
+  const isPrivate = subscription.target_type === TARGET_PRIVATE;
+  const result = await sendDirect(
+    {
+      bot: subscription.bot_id,
+      platform: subscription.platform,
+      destination: subscription.destination,
+      private: isPrivate,
+      target: isPrivate ? subscription.user_id : subscription.group_id
+    },
     format
-  });
+  );
+
+  if (!accepted(result)) throw new Error('平台未确认家园提醒');
 }
 
 /** 定时轮询所有家园蛋状态订阅，检测到新的可收蛋时推送通知 */
-export async function checkRocomEggSubscriptions(): Promise<void> {
-  try {
-    const subscriptions = await getAllEggSubscriptions();
-    const entries = Object.entries(subscriptions ?? {});
+export const checkRocomEggSubscriptions = singleFlight(poll);
+async function poll(): Promise<void> {
+  let rejected = 0;
+  let failed = 0;
+  const subscriptions = await getAllEggSubscriptions();
+  const entries = Object.entries(subscriptions ?? {});
 
-    if (entries.length === 0) {
-      return;
+  if (entries.length === 0) {
+    return;
+  }
+
+  // 按 UID 分组，避免对同一 UID 重复请求
+  const uidMap = new Map<string, EggSubscription[]>();
+
+  for (const [, sub] of entries) {
+    const uid = normalizeText(sub?.target_uid);
+
+    if (!uid) {
+      continue;
     }
 
-    // 按 UID 分组，避免对同一 UID 重复请求
-    const uidMap = new Map<string, EggSubscription[]>();
+    if (!uidMap.has(uid)) {
+      uidMap.set(uid, []);
+    }
 
-    for (const [, sub] of entries) {
-      const uid = normalizeText(sub?.target_uid);
+    uidMap.get(uid)!.push(sub);
+  }
 
-      if (!uid) {
+  const now = new Date().toISOString();
+  const batchUpdates: Array<{ key: string } & Partial<EggSubscription>> = [];
+
+  for (const [uid, subList] of uidMap) {
+    let eggStatus: EggStatus | null = null;
+    let fetchError = '';
+
+    try {
+      const requestOwner = normalizeText(subList.find(s => normalizeText(s?.updated_by))?.updated_by);
+      const payload = await fetchHomeEggs(uid, requestOwner);
+
+      eggStatus = extractEggStatus(payload);
+    } catch (error) {
+      failed++;
+      fetchError = error instanceof Error ? error.message : String(error);
+      logger.warn(`[rocom] 轮询 UID ${uid} 家园蛋状态失败：${fetchError}`);
+    }
+
+    for (const sub of subList) {
+      if (fetchError || !eggStatus) {
+        batchUpdates.push({ key: sub.key, last_check_time: now });
         continue;
       }
 
-      if (!uidMap.has(uid)) {
-        uidMap.set(uid, []);
-      }
+      const currentReady = eggStatus.readyCount;
+      const lastPushed = sub.last_pushed_egg_count || 0;
+      const hasNewEggs = currentReady > 0 && currentReady > lastPushed;
 
-      uidMap.get(uid)!.push(sub);
-    }
+      if (hasNewEggs) {
+        const readyPets = eggStatus.pets.filter(pet => pet.ready);
+        const lines = [`🔔 UID ${sub.target_uid} 的家园有 ${currentReady} 只精灵可收蛋！`];
 
-    const now = new Date().toISOString();
-    const batchUpdates: Array<{ key: string } & Partial<EggSubscription>> = [];
+        if (readyPets.length > 0 && readyPets.length <= 10) {
+          lines.push(readyPets.map(pet => pet.name).join('、'));
+        }
 
-    for (const [uid, subList] of uidMap) {
-      let eggStatus: EggStatus | null = null;
-      let fetchError = '';
+        lines.push(`发送 +家园状态 ${sub.target_uid} 查看详情`);
 
-      try {
-        const requestOwner = normalizeText(subList.find(s => normalizeText(s?.updated_by))?.updated_by);
-        const payload = await fetchHomeEggs(uid, requestOwner);
-
-        eggStatus = extractEggStatus(payload);
-      } catch (error) {
-        fetchError = error instanceof Error ? error.message : String(error);
-        logger.warn(`[rocom] 轮询 UID ${uid} 家园蛋状态失败：${fetchError}`);
-      }
-
-      for (const sub of subList) {
-        if (fetchError || !eggStatus) {
+        try {
+          if (!(await enqueue(async () => (await readAllSubscriptions())[sub.key]?.revision === sub.revision))) continue;
+          await sendSubscriptionMessage(sub, lines);
+        } catch (error) {
+          rejected++;
+          logger.warn(`[rocom] 家园蛋状态推送失败：${sub.key}`, error);
           batchUpdates.push({ key: sub.key, last_check_time: now });
           continue;
         }
 
-        const currentReady = eggStatus.readyCount;
-        const lastPushed = sub.last_pushed_egg_count || 0;
-        const hasNewEggs = currentReady > 0 && currentReady > lastPushed;
-
-        if (hasNewEggs) {
-          const readyPets = eggStatus.pets.filter(pet => pet.ready);
-          const lines = [`🔔 UID ${sub.target_uid} 的家园有 ${currentReady} 只精灵可收蛋！`];
-
-          if (readyPets.length > 0 && readyPets.length <= 10) {
-            lines.push(readyPets.map(pet => pet.name).join('、'));
-          }
-
-          lines.push(`发送 +家园状态 ${sub.target_uid} 查看详情`);
-
-          try {
-            await sendSubscriptionMessage(sub, lines);
-          } catch (error) {
-            logger.warn(`[rocom] 家园蛋状态推送失败：${sub.key}`, error);
-            batchUpdates.push({ key: sub.key, last_check_time: now });
-            continue;
-          }
-
-          batchUpdates.push({
-            key: sub.key,
-            last_egg_count: currentReady,
-            last_pushed_egg_count: currentReady,
-            last_push_time: now,
-            last_check_time: now
-          });
-        } else {
-          batchUpdates.push({ key: sub.key, last_egg_count: currentReady, last_check_time: now });
-        }
+        batchUpdates.push({
+          key: sub.key,
+          last_egg_count: currentReady,
+          last_pushed_egg_count: currentReady,
+          last_push_time: now,
+          last_check_time: now
+        });
+      } else {
+        batchUpdates.push({ key: sub.key, last_egg_count: currentReady, last_pushed_egg_count: Math.min(currentReady, lastPushed), last_check_time: now });
       }
     }
-
-    await batchUpdateEggSubscriptions(batchUpdates);
-  } catch (error) {
-    logger.error(`[rocom] 检查家园蛋状态订阅失败：${error instanceof Error ? error.message : error}`);
   }
+
+  await batchUpdateEggSubscriptions(batchUpdates.map(update => ({ ...update, revision: subscriptions[update.key].revision })));
+  if (rejected || failed) throw new DeliveryError(rejected, failed);
 }
 
 /** 读取蛋订阅轮询 cron 配置 */

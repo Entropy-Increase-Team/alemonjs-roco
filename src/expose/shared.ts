@@ -1,5 +1,5 @@
 import { Expose, ExposeError, getConfigValue, getCurrentEvent, type ExposeCallContext, type ExposeValueSchema } from 'alemonjs';
-import { getWeGameUserContext, type WeGameContext } from '../model/wegameAccount';
+import { WeGameAccessError, getWeGameUserContext, type WeGameContext } from '../model/wegameAccount';
 export function currentUser(context: ExposeCallContext): WeGameContext {
   const root = getConfigValue<Record<string, { expose?: { enabled?: boolean; allowed_callers?: string[] } }>>();
   const config = root['alemonjs-roco']?.expose;
@@ -48,7 +48,14 @@ export function action<Input, Output>(
 
       return true;
     },
-    handler: (input, context) => handler(input, currentUser(context), context)
+    handler: async (input, context) => {
+      try {
+        return await handler(input, currentUser(context), context);
+      } catch (error) {
+        if (error instanceof WeGameAccessError) throw new ExposeError('FORBIDDEN', error.message);
+        throw error;
+      }
+    }
   });
 }
 

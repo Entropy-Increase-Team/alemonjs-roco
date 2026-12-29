@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import { searchSkill } from '@src/data/index';
 import SkillWikiCard from '@src/img/views/SkillWikiCard';
 import { Format, useMessage, useRoute } from 'alemonjs';
@@ -9,12 +10,15 @@ export default async () => {
 
   const format = Format.create();
   const md = Format.createMarkdown();
-  const skillName = String(route.param('keyword') ?? '').trim();
+  const input = String(route.param('keyword') ?? '').trim();
+
+  const page = Number(input.match(/\s+第(\d+)页$/)?.[1] ?? 1);
+  const skillName = input.replace(/\s+第\d+页$/, '');
 
   if (!skillName) {
     md.addText('[洛克王国] 请输入技能名，例如: #洛克技能 闪光冲击');
     format.addMarkdown(md);
-    void message.send({ format });
+    await message.send({ format });
 
     return;
   }
@@ -24,43 +28,58 @@ export default async () => {
   if (results.length === 0) {
     md.addText(`[洛克王国] 未找到技能「${skillName}」`);
     format.addMarkdown(md);
-    void message.send({ format });
+    await message.send({ format });
 
     return;
   }
 
-  const primary = results.find(({ skill }) => skill.name === skillName) ?? results[0];
-  const pets = Array.from(new Set(results.filter(({ skill }) => skill.name === primary.skill.name && skill.element === primary.skill.element).map(r => r.pet)));
-  const img = await renderComponentIsHtmlToBuffer(SkillWikiCard, {
-    data: {
-      name: primary.skill.name,
-      attribute: `${primary.skill.element}系`,
-      category: primary.skill.type,
-      cost: String(primary.skill.cost),
-      power: String(primary.skill.power),
-      description: primary.skill.desc || '暂无描述',
-      commandHint: '/洛克技能 ' + primary.skill.name + '　·　/' + primary.pet.name + '图鉴',
-      pets,
-      resultHint: '匹配 ' + new Set(results.map(r => r.skill.name)).size + ' 种技能 · 展示 ' + primary.skill.name
-    }
-  }).catch(() => false);
+  const names = [...new Set(results.map(r => r.skill.name))];
+  const exact = names.includes(skillName) || names.length === 1;
+  const primary = results[0];
+  const all = Array.from(new Set(results.filter(({ skill }) => skill.name === primary.skill.name && skill.element === primary.skill.element).map(r => r.pet)));
+  const pages = Math.ceil((exact ? all.length : names.length) / (exact ? 20 : 10));
 
-  if (Buffer.isBuffer(img) && img.length) {
-    format.addImage(img);
-    void message.send({ format });
+  if (page < 1 || page > pages) {
+    await reply(message, '共 ' + pages + ' 页');
 
     return;
   }
+  const cmd = '/洛克技能 ' + skillName + ' 第';
+  const buttons: string[][] = [];
 
-  // 最多展示 10 个结果
-  const limited = results.slice(0, 10);
-  const lines = limited.map(({ pet, skill }) => {
-    return `【${pet.name}】${skill.name} | ${skill.element}系 | ${skill.type} | 威力:${skill.power} | 耗能:${skill.cost}\n  ${skill.desc}`;
-  });
+  if (page > 1) buttons.push(['上一页', cmd + (page - 1) + '页']);
+  if (page < pages) buttons.push(['下一页', cmd + (page + 1) + '页']);
+  if (!exact) {
+    const options = names.slice((page - 1) * 10, page * 10);
 
-  const header = `[洛克王国] 技能搜索「${skillName}」找到 ${results.length} 条结果${results.length > 10 ? '（仅显示前10条）' : ''}:\n\n`;
+    await reply(message, '请选择技能 ' + page + '/' + pages + '\n' + options.join('、'), undefined, [
+      ...buttons,
+      ...options.map(name => [name, '/洛克技能 ' + name])
+    ]);
 
-  md.addText(header + lines.join('\n\n'));
-  format.addMarkdown(md);
-  void message.send({ format });
+    return;
+  }
+  const pets = all.slice((page - 1) * 20, page * 20);
+  const text = [primary.skill.name, primary.skill.desc, '关联精灵 ' + page + '/' + pages, pets.map(p => p.name).join('、')].join('\n');
+
+  await reply(
+    message,
+    text,
+    () =>
+      renderComponentIsHtmlToBuffer(SkillWikiCard, {
+        data: {
+          name: primary.skill.name,
+          attribute: `${primary.skill.element}系`,
+          category: primary.skill.type,
+          cost: String(primary.skill.cost),
+          power: String(primary.skill.power),
+          description: primary.skill.desc || '暂无描述',
+          commandHint: '/洛克技能 ' + primary.skill.name + '　·　/' + primary.pet.name + '图鉴',
+          pets,
+          total: all.length,
+          resultHint: '关联精灵 · 第 ' + page + ' / ' + pages + ' 页'
+        }
+      }),
+    [...buttons, ...pets.slice(0, 3).map(p => [p.name, '/洛克图鉴 ' + p.name])]
+  );
 };

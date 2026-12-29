@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import RocomEggSizeCard from '@src/img/views/RocomEggSizeCard';
 import { buildRocomSizeCardData, buildRocomSizeText, getRocomSizeQuery } from '@src/model/rocomExtraQuery';
 import { Format, useMessage, useRoute } from 'alemonjs';
@@ -10,7 +11,7 @@ export default async () => {
   const statusMarkdown = Format.createMarkdown();
   const format = Format.create();
   const md = Format.createMarkdown();
-  const rawArgs = String(route.rawArgs ?? '').trim();
+  const rawArgs = route.rawArgs.join(' ').trim();
 
   try {
     statusMarkdown.addText('正在查询精灵尺寸，请稍后...');
@@ -18,16 +19,15 @@ export default async () => {
     void message.send({ format: statusFormat });
 
     const result = await getRocomSizeQuery(rawArgs);
-    const img = await renderComponentIsHtmlToBuffer(RocomEggSizeCard, {
-      data: buildRocomSizeCardData(result)
-    });
 
-    if (typeof img !== 'boolean') {
-      format.addImage(img);
-      void message.send({ format });
-
+    if (
+      await reply(message, undefined, () =>
+        renderComponentIsHtmlToBuffer(RocomEggSizeCard, {
+          data: buildRocomSizeCardData(result)
+        })
+      )
+    )
       return;
-    }
 
     md.addText(buildRocomSizeText(result));
   } catch (error) {
@@ -35,5 +35,5 @@ export default async () => {
   }
 
   format.addMarkdown(md);
-  void message.send({ format });
+  await message.send({ format });
 };

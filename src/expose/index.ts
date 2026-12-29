@@ -5,7 +5,7 @@ import { queryActions } from './queries';
 import { writeActions, requireMaster } from './writes';
 import { accountActions } from './accounts';
 import { subscriptionActions } from './subscriptions';
-import { findPetByName, searchSkill } from '../model/api';
+import { petCandidates, searchSkill } from '../model/api';
 import { guide } from '../model/guide';
 import { manage } from '../model/materials';
 import { getRocomAccounts, buildRocomAccountsText } from '../model/rocomAccount';
@@ -49,18 +49,21 @@ export const rocoExpose = Expose.create().provide({
       async (input, user) => buildRocomRecordText(await getRocomRecord(user, String(input.page ?? 1)))
     ),
     find_pet: dataQuery(
-      '按名称查询本地精灵图鉴',
+      '按名称查询本地精灵图鉴，可追加 第2页',
       { ...keywordInput, required: ['keyword'] },
-      record({ found: booleanSchema, pets: array(petSchema) }),
+      record({ found: booleanSchema, total: numberSchema, page: numberSchema, pets: array(petSchema) }),
       (input: { keyword: string }) => {
         const keyword = input.keyword.trim();
 
         if (!keyword) {
           throw new ExposeError('INVALID_INPUT', '精灵名称不能为空');
         }
-        const pet = findPetByName(keyword);
+        const page = Number(keyword.match(/\s+第(\d+)页$/)?.[1] ?? 1);
+        const pets = petCandidates(keyword.replace(/\s+第\d+页$/, ''));
 
-        return { found: Boolean(pet), pets: pet ? [projectPet(pet)] : [] };
+        if (page < 1 || page > Math.max(1, Math.ceil(pets.length / 10))) throw new ExposeError('INVALID_INPUT', '候选页码超出范围');
+
+        return { found: pets.length === 1, total: pets.length, page, pets: pets.slice((page - 1) * 10, page * 10).map(projectPet) };
       }
     ),
     find_skill: dataQuery(

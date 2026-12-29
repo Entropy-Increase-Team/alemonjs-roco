@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import RocomMerchantTodayCard from '@src/img/views/RocomMerchantTodayCard';
 import { buildRocomMerchantTodayCardData, fetchRocomMerchantMergedInfo } from '@src/model/rocomMerchantRealtime';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
@@ -21,23 +22,30 @@ export default async () => {
 
     const context = getWeGameUserContext(event);
     const payload = await fetchRocomMerchantMergedInfo(context.userIdentifier);
-    const img = await renderComponentIsHtmlToBuffer(RocomMerchantTodayCard, {
-      data: buildRocomMerchantTodayCardData(payload)
-    });
 
-    if (typeof img === 'boolean') {
-      md.addText('今日远行商人图片加载失败，请稍后重试');
-      format.addMarkdown(md);
-      void message.send({ format });
-
+    if (
+      await reply(
+        message,
+        undefined,
+        () =>
+          renderComponentIsHtmlToBuffer(RocomMerchantTodayCard, {
+            data: buildRocomMerchantTodayCardData(payload)
+          }),
+        [['订阅详情', '/洛克商人订阅详情']]
+      )
+    )
       return;
-    }
 
-    format.addImage(img);
-    void message.send({ format });
+    md.addText(
+      buildRocomMerchantTodayCardData(payload)
+        .rows.map(r => r.label + ' ' + r.items.map(g => g.goodsName + ' ' + g.price).join('、'))
+        .join('\n')
+    );
+    format.addMarkdown(md);
+    await message.send({ format });
   } catch (error) {
     md.addText(`今日远行商人信息查询失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    void message.send({ format });
+    await message.send({ format });
   }
 };

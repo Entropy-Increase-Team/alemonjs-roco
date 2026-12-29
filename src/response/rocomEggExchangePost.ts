@@ -14,7 +14,7 @@ export default async () => {
   const md = Format.createMarkdown();
 
   try {
-    const raw = String(route.rawArgs ?? '').trim();
+    const raw = route.rawArgs.join(' ').trim();
 
     if (!raw) {
       throw new Error('格式：+发布换蛋帖 <我有>|<想要>\n用「|」分隔"我有"和"想要"');

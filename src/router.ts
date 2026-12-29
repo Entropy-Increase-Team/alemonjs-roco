@@ -1,4 +1,4 @@
-import { allPets } from '@src/data/index';
+import { catalog } from '@src/data/index';
 import { actions, topics } from '@src/model/guide';
 import { Router } from 'alemonjs';
 
@@ -30,6 +30,7 @@ rocoQuickGroup.use(['阵容'], () => import('@src/response/rocomLineupList'));
 rocoQuickGroup.use(['交换大厅', '大厅'], () => import('@src/response/rocomExchange'));
 rocoQuickGroup.use(['今日远行商人', '今日旅行商人'], () => import('@src/response/rocomMerchantToday'));
 rocoQuickGroup.use(['商人商品', '商人道具', '商人商品列表'], () => import('@src/response/rocomMerchantCatalog'));
+rocoQuickGroup.use(['换蛋审核', '换蛋事件', '我的换蛋订阅', '商人订阅详情'], () => import('@src/response/subscriptionStatus'));
 rocoQuickGroup.use(['订阅远行商人', '订阅旅行商人'], () => import('@src/response/rocomMerchantSubscribe'));
 rocoQuickGroup.use(['取消订阅远行商人', '取消订阅旅行商人'], () => import('@src/response/rocomMerchantUnsubscribe'));
 rocoQuickGroup.use(['尺寸查询', '精灵尺寸'], () => import('@src/response/rocomSize'));
@@ -70,7 +71,7 @@ baseGroup.use(
 );
 baseGroup.use(['洛克素材', ...actions.map(action => '洛克' + action + '素材')], () => import('@src/response/materials'));
 baseGroup.use(
-  allPets.flatMap(pet => [pet.name + '图鉴', pet.name + '技能']),
+  catalog.flatMap(pet => [pet.name + '图鉴', pet.name + '技能']),
   () => import('@src/response/petDetail')
 );
 baseGroup.use(['洛克登录', '洛克登陆', '洛克王国帮助', 'roco帮助', 'rocohelp', '洛克帮助', '洛克help'], () => import('@src/response/rocomHelp'));
@@ -167,6 +168,23 @@ baseGroup.use(
 baseGroup.use(['roco发布换蛋帖', '洛克发布换蛋帖', '洛克王国发布换蛋帖'], () => import('@src/response/rocomEggExchangePost'));
 baseGroup.use(['roco我的换蛋帖', '洛克我的换蛋帖', '洛克王国我的换蛋帖'], () => import('@src/response/rocomEggExchangeMine'));
 baseGroup.use(['roco关闭换蛋帖', '洛克关闭换蛋帖', '洛克王国关闭换蛋帖'], () => import('@src/response/rocomEggExchangeClose'));
+baseGroup.use(
+  [
+    '洛克换蛋审核',
+    '洛克王国换蛋审核',
+    'roco换蛋审核',
+    '洛克换蛋事件',
+    '洛克王国换蛋事件',
+    'roco换蛋事件',
+    '洛克我的换蛋订阅',
+    'roco我的换蛋订阅',
+    '洛克王国我的换蛋订阅',
+    '洛克商人订阅详情',
+    'roco商人订阅详情',
+    '洛克王国商人订阅详情'
+  ],
+  () => import('@src/response/subscriptionStatus')
+);
 baseGroup.use(['roco订阅换蛋', '洛克订阅换蛋', '洛克王国订阅换蛋'], () => import('@src/response/rocomEggSubscribe'));
 baseGroup.use(['roco取消换蛋订阅', '洛克取消换蛋订阅', '洛克王国取消换蛋订阅'], () => import('@src/response/rocomEggUnsubscribe'));
 baseGroup.use(['roco订阅家园', '洛克订阅家园', '洛克王国订阅家园'], () => import('@src/response/rocomHomeSubscribe'));
@@ -342,7 +360,44 @@ baseGroup.use(
   () => import('@src/response/skillSearch')
 );
 baseGroup.use(['roco活动', '洛克活动', '洛克王国活动', 'rocohdrl', '洛克hdrl', '洛克王国hdrl'], () => import('@src/response/active'));
-baseGroup.use(['roco公告', '洛克公告', '洛克王国公告'], () => import('@src/response/announcement'));
+rocoQuickGroup.use(['赛季异色', '异色'], () => import('@src/response/shiny'));
+baseGroup.use(['洛克赛季异色', '洛克异色', 'roco赛季异色', '洛克王国赛季异色'], () => import('@src/response/shiny'));
+const serviceCommands = ['异色榜', '炫彩榜', '商店', '好友关系', '学生'];
+
+rocoQuickGroup.use(serviceCommands, () => import('@src/response/services'));
+baseGroup.use(
+  serviceCommands.flatMap(name => ['洛克' + name, 'roco' + name, '洛克王国' + name]),
+  () => import('@src/response/services')
+);
+const reminderCommands = [
+  '商人历史',
+  '账号诊断',
+  '刷新账号',
+  '失效账号预览',
+  '运行诊断',
+  '提醒列表',
+  '订阅公告',
+  '取消订阅公告',
+  '订阅菜园',
+  '取消订阅菜园',
+  '订阅灵感',
+  '取消订阅灵感'
+];
+
+rocoQuickGroup.use(reminderCommands, () => import('@src/response/reminders'));
+baseGroup.use(
+  reminderCommands.flatMap(name => ['洛克' + name, 'roco' + name, '洛克王国' + name]),
+  () => import('@src/response/reminders')
+);
+rocoQuickGroup.use(['精灵面板'], () => import('@src/response/panel'));
+baseGroup.use(['洛克精灵面板', 'roco精灵面板', '洛克王国精灵面板'], () => import('@src/response/panel'));
+rocoQuickGroup.use(['百科'], () => import('@src/response/encyclopedia'));
+baseGroup.use(['洛克百科', 'roco百科', '洛克王国百科'], () => import('@src/response/encyclopedia'));
+rocoQuickGroup.use(['周更新', '版本更新'], () => import('@src/response/announcement'));
+baseGroup.use(
+  ['洛克周更新', '洛克版本更新', 'roco周更新', '洛克王国周更新', 'roco公告', '洛克公告', '洛克王国公告'],
+  () => import('@src/response/announcement')
+);
 
 /**
  * WeGame相关功能

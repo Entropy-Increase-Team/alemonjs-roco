@@ -9,7 +9,7 @@ export default async () => {
   const [message] = useMessage();
   const format = Format.create();
   const md = Format.createMarkdown();
-  const rawArgs = String(route.rawArgs ?? '').trim();
+  const rawArgs = route.rawArgs.join(' ').trim();
 
   try {
     md.addText(await subscribeRocomMerchant(event as unknown as { current: Record<string, unknown> }, rawArgs));

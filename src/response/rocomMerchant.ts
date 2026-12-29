@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import RocomMerchantRoundCard from '@src/img/views/RocomMerchantRoundCard';
 import { buildRocomMerchantRoundCardData, fetchRocomMerchantMergedInfo } from '@src/model/rocomMerchantRealtime';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
@@ -21,20 +22,17 @@ export default async () => {
 
     const context = getWeGameUserContext(event);
     const payload = await fetchRocomMerchantMergedInfo(context.userIdentifier);
-    const img = await renderComponentIsHtmlToBuffer(RocomMerchantRoundCard, {
-      data: buildRocomMerchantRoundCardData(payload)
-    });
+    const data = buildRocomMerchantRoundCardData(payload);
 
-    if (typeof img === 'boolean') {
-      md.addText('远行商人图片加载失败，请稍后重试');
-      format.addMarkdown(md);
-      void message.send({ format });
-
-      return;
-    }
-
-    format.addImage(img);
-    void message.send({ format });
+    await reply(
+      message,
+      '远行商人\n' + data.goods.map(g => g.goodsName + ' × ' + g.price).join('\n'),
+      () => renderComponentIsHtmlToBuffer(RocomMerchantRoundCard, { data }),
+      [
+        ['订阅详情', '/洛克商人订阅详情'],
+        ['重点商品', '/洛克商人历史']
+      ]
+    );
   } catch (error) {
     md.addText(error instanceof Error ? error.message : '工具查询失败');
     format.addMarkdown(md);

@@ -1,0 +1,111 @@
+import test, { after } from 'node:test';
+import { createTestApp } from 'alemonjs/testing';
+import { createAxiosInstance } from '../node_modules/@alemonjs/qq-bot/lib/sdk/instance.js';
+import assert from 'node:assert/strict';
+import { GROUP_AT_MESSAGE_CREATE, C2C_MESSAGE_CREATE } from '../node_modules/@alemonjs/qq-bot/lib/sends.js';
+import { reply } from '../lib/model/reply.js';
+
+const app = createTestApp({ config: { 'qq-bot': { bots: { local: {} } } } });
+after(() => app.dispose());
+for (const [scope, dispatch] of [
+  ['群聊', GROUP_AT_MESSAGE_CREATE],
+  ['私聊', C2C_MESSAGE_CREATE]
+]) {
+  test('QQ 适配器' + scope + '图片按钮及拒发降级', async () => {
+    const requests = [];
+    let denied = false;
+    const post = async (target, body) => {
+      requests.push(body);
+      if (denied === 'keyboard' && body.keyboard)
+        return createAxiosInstance(
+          async () => {
+            throw { response: { status: 400, data: { code: 12345, message: 'keyboard is not supported for msg_type 7' } } };
+          },
+          { url: '/messages', method: 'POST', data: body }
+        );
+      if (denied === 'media' && body.media) throw new Error('拒绝图片');
+      return { id: 'local' };
+    };
+    const upload = async () => ({ file_info: 'local-image' });
+    const client = { groupOpenMessages: post, usersOpenMessages: post, postRichMediaByUser: upload, postRichMediaByGroup: upload };
+    const event = { UserId: 'user', ChannelId: 'room', MessageId: 'mock' };
+    const message = { send: ({ format }) => dispatch(client, event, format.value) };
+    const buttons = Array.from({ length: 13 }, (_, i) => ['查询' + i, '/洛克图鉴 ' + (3014 + i)]);
+    const run = async () =>
+      (await app.invoke(app.events.groupMessage({ userId: 'local' }), () => reply(message, '精灵资料', async () => Buffer.from('test'), buttons), 'caller'))
+        .value;
+    assert.equal(await run(), true);
+    assert.equal(requests[0].msg_type, 7);
+    const rows = requests[0].keyboard.content.rows;
+    assert.ok(rows.length <= 5 && rows.every(r => r.buttons.length <= 5));
+    assert.deepEqual(
+      rows.flatMap(r => r.buttons.map(b => b.action.data)),
+      buttons.map(b => b[1])
+    );
+    denied = 'keyboard';
+    assert.equal(await run(), true);
+    assert.equal(requests.at(-1).msg_type, 7);
+    assert.ok(!requests.at(-1).keyboard);
+    denied = 'media';
+    assert.equal(await run(), true);
+    assert.ok(!requests.at(-1).keyboard);
+    assert.match(JSON.stringify(requests.at(-1)), /精灵资料/);
+  });
+}
+
+test('主动提醒保留订阅键，QQ 群和私聊按各自地址投递，失败只补发未确认会话', async () => {
+  const { reminderService, reminderScope } = await import('../lib/model/reminders.js');
+  const { deliveryAddress } = await import('../lib/model/direct.js');
+  const base = { UserId: 'user', BotId: 'local', Platform: 'qq-bot' };
+  const group = reminderScope({ ...base, name: 'message.create', ChannelId: 'room', SpaceId: 'GROUP:room' });
+  const user = reminderScope({ ...base, name: 'private.message.create', OpenId: 'C2C:user' });
+  assert.equal(group.target, 'room');
+  assert.equal(deliveryAddress({ ...group, destination: undefined }), 'GROUP:room');
+  const legacy = await app.invoke(
+    app.events.privateMessage({ userId: 'local' }),
+    () => deliveryAddress({ bot: 'local', target: 'old', private: false }),
+    'caller'
+  );
+  assert.equal(legacy.value, 'GROUP:old');
+  assert.equal(deliveryAddress({ ...user, target: 'C2C:user' }), 'C2C:user');
+  assert.equal(deliveryAddress({ ...group, platform: 'other' }), 'room');
+  assert.equal(deliveryAddress({ ...group, destination: 'GUILD:server' }), 'GUILD:room');
+  let saved = {},
+    count = 1;
+  const service = reminderService(
+    {
+      load: async () => structuredClone(saved),
+      save: async s => {
+        saved = structuredClone(s);
+      }
+    },
+    undefined,
+    async cursor => (cursor === String(count) ? [] : [{ id: String(count), text: '公告 ' + count }])
+  );
+  const calls = [];
+  const send = async (id, body) => {
+    calls.push([id, body.content]);
+    if (id === 'user' && calls.length === 2) throw Error('平台拒发');
+    return { id: 'receipt' };
+  };
+  const client = { groupOpenMessages: send, usersOpenMessages: send };
+  app.actions.on('message.send.channel', ({ payload: p }) =>
+    p.BotId === 'local' && p.ChannelId === 'GROUP:room' ? GROUP_AT_MESSAGE_CREATE(client, { ChannelId: p.ChannelId.slice(6) }, p.params.format) : []
+  );
+  app.actions.on('message.send.user', ({ payload: p }) =>
+    p.BotId === 'local' && p.UserId === 'C2C:user' ? C2C_MESSAGE_CREATE(client, { UserId: p.UserId.slice(4) }, p.params.format) : []
+  );
+  await service.set(group, '公告', true);
+  await service.set(user, '公告', true);
+  count++;
+  const poll = () => app.invoke(app.events.groupMessage({ userId: 'local' }), () => service.poll(), 'caller');
+  await poll();
+  assert.equal((await service.status()).pending, 1);
+  await poll();
+  assert.equal((await service.status()).pending, 0);
+  assert.deepEqual(calls, [
+    ['room', '公告 2'],
+    ['user', '公告 2'],
+    ['user', '公告 2']
+  ]);
+});

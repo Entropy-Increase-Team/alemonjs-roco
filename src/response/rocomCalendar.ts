@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import RocomActivityCalendarCard from '@src/img/views/RocomActivityCalendarCard';
 import { buildActivityCalendarCardData, buildActivityCalendarText, fetchActivitiesInfo } from '@src/model/rocomActivities';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
@@ -22,21 +23,15 @@ export default async () => {
     const context = getWeGameUserContext(event);
     const payload = await fetchActivitiesInfo(false, context.userIdentifier);
     const cardData = buildActivityCalendarCardData(payload);
-    const img = await renderComponentIsHtmlToBuffer(RocomActivityCalendarCard, { data: cardData });
 
-    if (typeof img === 'boolean') {
-      md.addText(buildActivityCalendarText(payload));
-      format.addMarkdown(md);
-      void message.send({ format });
+    if (await reply(message, undefined, () => renderComponentIsHtmlToBuffer(RocomActivityCalendarCard, { data: cardData }))) return;
 
-      return;
-    }
-
-    format.addImage(img);
-    void message.send({ format });
+    md.addText(buildActivityCalendarText(payload));
+    format.addMarkdown(md);
+    await message.send({ format });
   } catch (error) {
     md.addText(`活动日历查询失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    void message.send({ format });
+    await message.send({ format });
   }
 };

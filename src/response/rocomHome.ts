@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import { buildRocomHomeCardData, buildRocomHomeText, getRocomHome } from '@src/model/rocomExtraQuery';
 import RocomHomeCard from '@src/img/views/RocomHomeCard';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
@@ -25,26 +26,21 @@ export default async () => {
     const context = getWeGameUserContext(event);
     const result = await getRocomHome(context, rawArgs);
 
-    const img = await renderComponentIsHtmlToBuffer(RocomHomeCard, {
-      data: buildRocomHomeCardData(result.rawPayload, result.uid)
-    });
-
-    if (typeof img === 'boolean') {
-      md.addText(buildRocomHomeText(result));
-      format.addMarkdown(md);
-      void message.send({ format });
-
+    if (
+      await reply(message, undefined, () =>
+        renderComponentIsHtmlToBuffer(RocomHomeCard, {
+          data: buildRocomHomeCardData(result.rawPayload, result.uid)
+        })
+      )
+    )
       return;
-    }
 
-    format.addImage(img);
+    md.addText(buildRocomHomeText(result));
+    format.addMarkdown(md);
+    await message.send({ format });
   } catch (error) {
     md.addText(`查询家园失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    void message.send({ format });
-
-    return;
+    await message.send({ format });
   }
-
-  void message.send({ format });
 };

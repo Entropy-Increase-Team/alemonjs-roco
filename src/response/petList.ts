@@ -1,6 +1,7 @@
+import { reply } from '@src/model/reply';
 import { withArtwork } from '@src/model/materials';
 import { allElements } from '@src/data/config';
-import { allPets, filterPetsByElement } from '@src/data/index';
+import { catalog, filterPetsByElement } from '@src/data/index';
 import PetListCard from '@src/img/views/PetListCard';
 import { Format, useMessage, useRoute } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
@@ -11,12 +12,11 @@ export default async () => {
 
   const format = Format.create();
   const md = Format.createMarkdown();
-  const elementName = route.rawArgs
-    .map(item => String(item).trim())
-    .filter(Boolean)
-    .join(' ');
+  const args = route.rawArgs.map(item => String(item).trim()).filter(Boolean);
+  const page = Number(/^\d+$/.test(args.at(-1) ?? '') ? args.pop() : 1);
+  const elementName = args.join(' ');
 
-  let pets = allPets;
+  let pets = catalog;
   let filterLabel = '全部';
 
   if (elementName && elementName !== '全部') {
@@ -40,18 +40,21 @@ export default async () => {
     return;
   }
 
-  const img = await renderComponentIsHtmlToBuffer(PetListCard, {
-    data: { pets: await withArtwork(pets), element: filterLabel }
-  });
+  const pages = Math.ceil(pets.length / 20);
 
-  if (typeof img === 'boolean') {
-    md.addText('[洛克王国] 宠物列表卡片渲染失败');
-    format.addMarkdown(md);
-    void message.send({ format });
+  if (page < 1 || page > pages) {
+    await reply(message, '页码范围 1–' + pages);
 
     return;
   }
+  const rows = pets.slice((page - 1) * 20, page * 20);
+  const cmd = '/洛克宠物 ' + filterLabel + ' ';
+  const buttons = [...(page > 1 ? [['上一页', cmd + (page - 1)]] : []), ...(page < pages ? [['下一页', cmd + (page + 1)]] : [])];
 
-  format.addImage(img);
-  void message.send({ format });
+  await reply(
+    message,
+    filterLabel + ' ' + page + '/' + pages + '\n' + rows.map(p => p.name).join('、'),
+    async () => renderComponentIsHtmlToBuffer(PetListCard, { data: { pets: await withArtwork(rows), element: filterLabel, page, pages, total: pets.length } }),
+    buttons
+  );
 };

@@ -1,3 +1,4 @@
+import { Sprite } from './FieldGuide';
 import React from 'react';
 import WikiSheet, { icon, Tag } from './WikiSheet.js';
 import type { Pet } from '@src/model/types';
@@ -12,6 +13,7 @@ type Props = {
     description: string;
     commandHint: string;
     pets: Pet[];
+    total?: number;
 
     resultHint: string;
   };
@@ -38,12 +40,18 @@ export default function SkillWikiCard({ data }: Props) {
       <h2>技能效果</h2>
       <div style={{ margin: '18px 32px', fontSize: 23 }}>{data.description}</div>
       <h2>
-        拥有该技能的精灵<span>共 {data.pets.length} 只</span>
+        拥有该技能的精灵<span>共 {data.total ?? data.pets.length} 只</span>
       </h2>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5,1fr)', padding: 17, gap: 12 }}>
         {data.pets.map(p => (
           <div className='tile' key={p.id} style={{ '--tile': 'var(--tone)' } as React.CSSProperties}>
-            <img className='avatar' src={p.avatar} alt={p.name} />
+            {p.avatar ? (
+              <img className='avatar' src={p.avatar} alt={p.name} />
+            ) : (
+              <div style={{ display: 'grid', placeItems: 'center', height: 128 }}>
+                <Sprite name={p.name} size={110} />
+              </div>
+            )}
             {p.name}
           </div>
         ))}

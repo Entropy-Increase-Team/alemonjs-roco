@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import { buildExchangeListText, fetchEggExchanges, parseExchangePageArg } from '@src/model/rocomEggExchange';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage, useRoute } from 'alemonjs';
@@ -34,9 +35,10 @@ export default async () => {
       total: Number(data.total) || items.length
     };
 
-    md.addText(buildExchangeListText(items, pageInfo));
-    format.addMarkdown(md);
-    void message.send({ format });
+    await reply(message, buildExchangeListText(items, pageInfo), undefined, [
+      ['我的帖子', '/洛克我的换蛋帖'],
+      ['我的订阅', '/洛克我的换蛋订阅']
+    ]);
   } catch (error) {
     md.addText(`换蛋广场查询失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);

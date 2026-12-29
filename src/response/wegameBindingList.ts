@@ -1,7 +1,8 @@
+import { reply } from '@src/model/reply';
 import WeGameBindingListCard from '@src/img/views/WeGameBindingListCard';
 import { buildBindingsText, buildWeGameBindingListCardData, getSavedCredential, getWeGameBindings, getWeGameUserContext } from '@src/model/wegameAccount';
 import { buildTextFormat } from '@src/response/wegameResponseShared';
-import { Format, useEvent, useMessage } from 'alemonjs';
+import { useEvent, useMessage } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 
 export default async () => {
@@ -27,22 +28,18 @@ export default async () => {
       return;
     }
 
-    const img = await renderComponentIsHtmlToBuffer(WeGameBindingListCard, {
-      data: buildWeGameBindingListCardData(bindings)
-    });
-
-    if (typeof img === 'boolean') {
-      void message.send({
-        format: buildTextFormat(['WeGame 绑定列表', '', buildBindingsText(bindings), '', '切换：#wg切换账号 <序号>', '删除：#wg删除账号 <序号>'].join('\n'))
-      });
-
+    if (
+      await reply(message, undefined, () =>
+        renderComponentIsHtmlToBuffer(WeGameBindingListCard, {
+          data: buildWeGameBindingListCardData(bindings)
+        })
+      )
+    )
       return;
-    }
 
-    const format = Format.create();
-
-    format.addImage(img);
-    void message.send({ format });
+    void message.send({
+      format: buildTextFormat(['WeGame 绑定列表', '', buildBindingsText(bindings), '', '切换：#wg切换账号 <序号>', '删除：#wg删除账号 <序号>'].join('\n'))
+    });
   } catch (error) {
     void message.send({
       format: buildTextFormat(error instanceof Error ? error.message : 'WeGame 账号操作失败')

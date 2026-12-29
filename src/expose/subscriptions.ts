@@ -1,7 +1,11 @@
+import { accessReport, inactiveReport } from '../model/wegameAccount';
+import { reminders, reminderScope } from '../model/reminders';
+import { monitorText } from '../model/monitor';
+import { requireMaster } from './writes';
 import { homeSubscriptionSchema } from './schemas';
 import { ExposeError, getCurrentEvent } from 'alemonjs';
 import { query, emptyInput, object, text, uid, dataQuery, action, record, array, stringSchema } from './shared';
-import { subscribeRocomMerchantResult, unsubscribeRocomMerchant } from '../model/rocomMerchantSubscription';
+import { merchantStatus, subscribeRocomMerchantResult, unsubscribeRocomMerchant } from '../model/rocomMerchantSubscription';
 import {
   buildEggSubscriptionKey,
   getEggSubscriptionsByTarget,
@@ -32,6 +36,30 @@ function scope() {
 }
 
 export const subscriptionActions = {
+  preview_inactive_accounts: query('主人只读查看本地已标记失效账号统计', emptyInput, () => {
+    requireMaster();
+
+    return inactiveReport();
+  }),
+  get_runtime_status: query('主人只读轮询诊断', emptyInput, async () => {
+    requireMaster();
+
+    return monitorText() + '\n\n' + (await accessReport());
+  }),
+  list_reminders: query('当前会话的公告、菜园及灵感提醒', emptyInput, () => reminders.list(reminderScope(scope().event))),
+  subscribe_reminder: query<{ target: string }>(
+    '订阅公告、菜园 UID 或灵感 UID',
+    object({ target: text }, ['target']),
+    input => reminders.set(reminderScope(scope().event), input.target, true),
+    'write'
+  ),
+  unsubscribe_reminder: query<{ target: string }>(
+    '取消本人在当前会话设置的提醒',
+    object({ target: text }, ['target']),
+    input => reminders.set(reminderScope(scope().event), input.target, false),
+    'write'
+  ),
+  get_merchant_subscription: query('查看当前群商人订阅', emptyInput, () => merchantStatus({ current: scope().event })),
   subscribe_merchant: action(
     '订阅当前群的商人商品；items 为商品序号、名称或全部，mentionAll 单独控制提醒全体',
     object({ items: { type: 'array', items: text, maxItems: 100 }, mentionAll: { type: 'boolean' } }),
@@ -54,7 +82,8 @@ export const subscriptionActions = {
     'write'
   ),
   unsubscribe_merchant: query('取消当前群的远行商人订阅', emptyInput, () => unsubscribeRocomMerchant({ current: scope().event }), 'write'),
-  get_home_status: query<{ uid: string }>('查询指定 UID 的家园蛋状态', object({ uid: text }, ['uid']), (input, user) => queryRocomEggStatus(uid(input.uid), user.userIdentifier)
+  get_home_status: query<{ uid: string }>('查询指定 UID 的家园蛋状态', object({ uid: text }, ['uid']), (input, user) =>
+    queryRocomEggStatus(uid(input.uid), user.userIdentifier)
   ),
   get_home_subscriptions: dataQuery('查询当前群或私聊的家园蛋状态订阅', emptyInput, record({ subscriptions: array(homeSubscriptionSchema) }), async () => {
     const target = scope();
@@ -83,6 +112,8 @@ export const subscriptionActions = {
       const target = scope();
 
       await upsertEggSubscription(buildEggSubscriptionKey(target.botId, target.targetId, target.targetType, targetUid), {
+        platform: target.event.Platform,
+        destination: target.groupId ? Reflect.get(target.event, 'SpaceId') : Reflect.get(target.event, 'OpenId'),
         target_type: target.targetType,
         bot_id: target.botId,
         group_id: target.groupId,

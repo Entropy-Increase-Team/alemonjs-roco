@@ -248,6 +248,7 @@ type RocomHomeSummaryCard = {
 };
 
 type RocomHomePetCard = {
+  eventId: string;
   id: string;
   name: string;
   level: string;
@@ -260,6 +261,7 @@ type RocomHomePetCard = {
 };
 
 type RocomHomeGardenPlot = {
+  eventId: string;
   id: string;
   landIndex: string;
   plantName: string;
@@ -390,7 +392,7 @@ function buildPetIconUrl(petId: unknown): string {
   return `https://game.gtimg.cn/images/rocom/rocodata/jingling/${id}/icon.png`;
 }
 
-function pickHomePayload(payload: Record<string, unknown>): Record<string, unknown> {
+export function pickHomePayload(payload: Record<string, unknown>): Record<string, unknown> {
   const homeInfo = toRecord(payload.home_info);
   const nestedHomeInfo = toRecord(homeInfo?.home_info);
   const data = toRecord(payload.data);
@@ -441,6 +443,7 @@ function extractPet(item: Record<string, unknown>, now = Math.floor(Date.now() /
   const statusClass: RocomHomePetCard['statusClass'] = isGuard && !hasInspiration ? 'guard' : inspireReady ? 'ready' : hasInspiration ? 'progress' : 'idle';
 
   return {
+    eventId: [homePetInfo.pet_gid ?? item.pet_gid ?? petId, beginTime, ripTime].join(':'),
     id: String(petId ?? ''),
     name,
     level: normalizeText(displayInfo.level ?? item.level ?? homePetInfo.level) || '--',
@@ -592,6 +595,9 @@ function extractPlants(homeInfo: Record<string, unknown>): RocomHomeGardenPlot[]
     }
 
     result.push({
+      eventId: [raw.slot_index ?? raw.land_index ?? index + 1, plantId, raw.plant_rip_time ?? raw.rip_time ?? raw.end_time ?? raw.plant_begin_time ?? ''].join(
+        ':'
+      ),
       id: String(plantId),
       landIndex: normalizeText(raw.slot_index ?? raw.land_index ?? index + 1),
       plantName: normalizeText(plantData.name ?? raw.name) || `种子 ${plantId}`,

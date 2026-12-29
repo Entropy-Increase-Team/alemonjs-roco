@@ -46,10 +46,7 @@ export default async () => {
   const md = Format.createMarkdown();
 
   try {
-    const tokens = String(route.rawArgs ?? '')
-      .trim()
-      .split(/\s+/u)
-      .filter(Boolean);
+    const tokens = route.rawArgs.join(' ').trim().split(/\s+/u).filter(Boolean);
 
     if (tokens.length === 0) {
       md.addText(
@@ -104,6 +101,8 @@ export default async () => {
     const key = buildEggSubscriptionKey(botId, targetId, targetType, targetUid);
 
     await upsertEggSubscription(key, {
+      platform: getEventValue(event, ['Platform']),
+      destination: getEventValue(event, [isGroup ? 'SpaceId' : 'OpenId']),
       target_type: targetType,
       bot_id: botId,
       group_id: isGroup ? groupId : '',

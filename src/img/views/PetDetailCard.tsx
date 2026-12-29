@@ -1,3 +1,4 @@
+import { Sprite } from './FieldGuide';
 import React from 'react';
 import { getPetElements, getTotalStats } from '@src/data/index';
 import { wikiIcons } from '@src/data/wikiIcons';
@@ -38,7 +39,11 @@ function Radar({ pet }: { pet: Pet }) {
     </svg>
   );
 }
-export default function PetDetailCard({ data: { pet } }: { data: { pet: Pet } }) {
+export default function PetDetailCard({
+  data: { pet, page = 1, pages = 1, total = pet.skills.length }
+}: {
+  data: { pet: Pet; page?: number; pages?: number; total?: number };
+}) {
   const elems = getPetElements(pet);
   const trait = wikiIcons['traits/' + pet.trait?.name];
 
@@ -50,7 +55,14 @@ export default function PetDetailCard({ data: { pet } }: { data: { pet: Pet } })
       footer={'/洛克宠物 ' + elems[0] + '　查看同系精灵　　/洛克图鉴帮助'}
     >
       <div className='hero'>
-        <img style={{ width: 375, height: 370, objectFit: 'contain', filter: 'drop-shadow(4px 12px 0 #40322030)' }} src={pet.avatar} alt={pet.name} />
+        {pet.avatar ? (
+          <img style={{ width: 375, height: 370, objectFit: 'contain', filter: 'drop-shadow(4px 12px 0 #40322030)' }} src={pet.avatar} alt={pet.name} />
+        ) : (
+          <div style={{ display: 'grid', placeItems: 'center' }}>
+            <Sprite name='' size={230} />
+            <b>立绘待收录</b>
+          </div>
+        )}
         <div className='dark'>
           <div className='row'>
             <div className='big'>{pet.name}</div>
@@ -58,21 +70,33 @@ export default function PetDetailCard({ data: { pet } }: { data: { pet: Pet } })
               <Tag key={e} element={e} />
             ))}
           </div>
-          <Radar pet={pet} />
-          <div style={{ textAlign: 'center' }}>
-            种族值总和 <span className='metric'>{getTotalStats(pet)}</span>
-          </div>
+          {pet.hp > 0 ? (
+            <>
+              <Radar pet={pet} />
+              <div style={{ textAlign: 'center' }}>
+                种族值总和 <span className='metric'>{getTotalStats(pet)}</span>
+              </div>
+            </>
+          ) : (
+            <div>种族值待收录</div>
+          )}
         </div>
       </div>
       <div className='line'>
         {trait && <img className='symbol' src={trait} alt='' />}
         <div>
-          <b>特性 · {pet.trait?.name || '无特性'}</b>
+          <b>特性 · {pet.trait?.name || '待收录'}</b>
+          {pet.sourceId && (
+            <div className='note'>
+              资料编号 {pet.sourceId} {pet.form !== 'default' ? pet.form : ''} {pet.implemented === false ? '· 数据标记未实装' : ''}{' '}
+              {(pet.variants?.length ?? 0) > 1 ? ' · 同名编号 ' + pet.variants?.join('、') : ''}
+            </div>
+          )}
           <div className='note'>{pet.trait?.desc}</div>
         </div>
       </div>
       <h2>
-        技能手册<span>共 {pet.skills.length} 个技能</span>
+        技能手册<span>{pet.skills.length ? '共 ' + total + ' 个技能 · ' + page + '/' + pages : '技能待收录'}</span>
       </h2>
       {pet.skills.map((s, i) => (
         <div key={i} className='line'>

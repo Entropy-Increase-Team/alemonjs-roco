@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import RocomBreedingPairCard from '@src/img/views/RocomBreedingPairCard';
 import RocomBreedingWantCard from '@src/img/views/RocomBreedingWantCard';
 import { getRocomBreedingQuery, getRocomBreedingResult } from '@src/model/rocomEggs';
@@ -9,35 +10,33 @@ export default async () => {
   const [message] = useMessage();
   const format = Format.create();
   const md = Format.createMarkdown();
-  const rawArgs = String(route.rawArgs ?? '').trim();
+  const rawArgs = route.rawArgs.join(' ').trim();
 
   try {
     const result = getRocomBreedingResult(rawArgs);
 
     if (result.mode === 'pair') {
-      const img = await renderComponentIsHtmlToBuffer(RocomBreedingPairCard, {
-        data: result.data
-      });
-
-      if (typeof img !== 'boolean') {
-        format.addImage(img);
-        void message.send({ format });
-
+      if (
+        await reply(message, undefined, () =>
+          renderComponentIsHtmlToBuffer(RocomBreedingPairCard, {
+            data: result.data
+          })
+        )
+      )
         return;
-      }
     }
 
     if (result.mode === 'want' && result.data) {
-      const img = await renderComponentIsHtmlToBuffer(RocomBreedingWantCard, {
-        data: result.data
-      });
+      const data = result.data;
 
-      if (typeof img !== 'boolean') {
-        format.addImage(img);
-        void message.send({ format });
-
+      if (
+        await reply(message, undefined, () =>
+          renderComponentIsHtmlToBuffer(RocomBreedingWantCard, {
+            data
+          })
+        )
+      )
         return;
-      }
     }
 
     md.addText(result.mode === 'want' ? result.text : result.text || getRocomBreedingQuery(rawArgs));
@@ -46,5 +45,5 @@ export default async () => {
   }
 
   format.addMarkdown(md);
-  void message.send({ format });
+  await message.send({ format });
 };

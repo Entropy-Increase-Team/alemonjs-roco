@@ -1,50 +1,35 @@
+import { reply } from '@src/model/reply';
 import RocomEggCandidatesCard from '@src/img/views/RocomEggCandidatesCard';
 import RocomEggCard from '@src/img/views/RocomEggCard';
 import { buildRocomEggCandidatesCardData, buildRocomEggCardData, buildRocomEggQueryText, getRocomEggQuery } from '@src/model/rocomEggs';
-import { Format, useMessage, useRoute } from 'alemonjs';
+import { useMessage, useRoute } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 
 export default async () => {
   const [route] = useRoute();
   const [message] = useMessage();
-  const format = Format.create();
-  const md = Format.createMarkdown();
-  const rawArgs = String(route.rawArgs ?? '').trim();
 
   try {
-    const result = await getRocomEggQuery(rawArgs);
+    const result = await getRocomEggQuery(route.rawArgs.join(' '));
+    const text = buildRocomEggQueryText(result);
 
     if (result.mode === 'pet') {
-      const img = await renderComponentIsHtmlToBuffer(RocomEggCard, {
-        data: buildRocomEggCardData(result)
-      });
+      const data = buildRocomEggCardData(result);
 
-      if (typeof img !== 'boolean') {
-        format.addImage(img);
-        void message.send({ format });
+      await reply(message, text, () => renderComponentIsHtmlToBuffer(RocomEggCard, { data }), [['查看图鉴', '/洛克图鉴 ' + data.petId]]);
+    } else if (result.mode === 'multi') {
+      const data = buildRocomEggCandidatesCardData(result.keyword, result.candidates);
 
-        return;
-      }
-    }
+      data.count = String(result.total);
+      data.commandHint = '第 ' + result.page + '/' + result.pages + ' 页 · 发送 /洛克查蛋 编号';
+      const buttons: string[][] = [];
+      const prefix = '/洛克查蛋 ' + result.keyword + ' 第';
 
-    if (result.mode === 'multi') {
-      const img = await renderComponentIsHtmlToBuffer(RocomEggCandidatesCard, {
-        data: buildRocomEggCandidatesCardData(result.keyword, result.candidates)
-      });
-
-      if (typeof img !== 'boolean') {
-        format.addImage(img);
-        void message.send({ format });
-
-        return;
-      }
-    }
-
-    md.addText(buildRocomEggQueryText(result));
+      if (result.page > 1) buttons.push(['上一页', prefix + (result.page - 1) + '页']);
+      if (result.page < result.pages) buttons.push(['下一页', prefix + (result.page + 1) + '页']);
+      await reply(message, text, () => renderComponentIsHtmlToBuffer(RocomEggCandidatesCard, { data }), buttons);
+    } else await reply(message, text);
   } catch (error) {
-    md.addText(error instanceof Error ? error.message : '查蛋或配种失败');
+    await reply(message, error instanceof Error ? error.message : '查蛋失败');
   }
-
-  format.addMarkdown(md);
-  void message.send({ format });
 };

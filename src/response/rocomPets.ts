@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import { buildRocomPetListText, getRocomPetList } from '@src/model/rocomPets';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage, useRoute } from 'alemonjs';
@@ -15,7 +16,7 @@ export default async () => {
   const format = Format.create();
   const md = Format.createMarkdown();
 
-  const rawArgs = String(route.rawArgs ?? '').trim();
+  const rawArgs = route.rawArgs.join(' ').trim();
 
   try {
     statusMarkdown.addText('正在查询精灵列表，请稍后...');
@@ -25,26 +26,21 @@ export default async () => {
     const context = getWeGameUserContext(event);
     const result = await getRocomPetList(context, rawArgs);
 
-    const img = await renderComponentIsHtmlToBuffer(RocomPetPackageCard, {
-      data: result
-    });
-
-    if (typeof img === 'boolean') {
-      md.addText(buildRocomPetListText(result));
-      format.addMarkdown(md);
-      void message.send({ format });
-
+    if (
+      await reply(message, undefined, () =>
+        renderComponentIsHtmlToBuffer(RocomPetPackageCard, {
+          data: result
+        })
+      )
+    )
       return;
-    }
 
-    format.addImage(img);
+    md.addText(buildRocomPetListText(result));
+    format.addMarkdown(md);
+    await message.send({ format });
   } catch (error) {
     md.addText(`查询精灵列表失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    void message.send({ format });
-
-    return;
+    await message.send({ format });
   }
-
-  void message.send({ format });
 };

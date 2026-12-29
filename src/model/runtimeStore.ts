@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import { getIoRedis } from '@alemonjs/db';
 import { getStoreKeyFormat, type StoreKeyFormat } from '@src/constants/storeKeys';
@@ -97,7 +98,14 @@ function writeFallbackFile<T>(key: string, fileName: string, value: T): void {
   const filePath = getRuntimeStoreFilePath(fileName);
 
   fs.mkdirSync(fallbackDir, { recursive: true });
-  fs.writeFileSync(filePath, serializeStoreValue(value, inferStoreFormat(key, fileName)), 'utf8');
+  const temporary = filePath + '.' + randomUUID() + '.tmp';
+
+  try {
+    fs.writeFileSync(temporary, serializeStoreValue(value, inferStoreFormat(key, fileName)), { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    fs.renameSync(temporary, filePath);
+  } finally {
+    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
+  }
 }
 
 async function getRedisValue(key: string): Promise<string | null> {

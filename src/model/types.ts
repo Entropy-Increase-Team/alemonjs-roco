@@ -16,6 +16,10 @@ export interface PetTrait {
 
 /** 宠物数据 */
 export interface Pet {
+  sourceId?: number;
+  form?: string;
+  implemented?: boolean;
+  variants?: number[];
   id: number;
   name: string;
   element: string | string[];

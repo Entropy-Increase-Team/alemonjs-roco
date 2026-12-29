@@ -1,3 +1,4 @@
+import { reply } from '@src/model/reply';
 import { buildRocomAccountsCardData, buildRocomAccountsText, getRocomAccounts } from '@src/model/rocomAccount';
 import RocomAccountListCard from '@src/img/views/RocomAccountListCard';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
@@ -22,26 +23,21 @@ export default async () => {
     const context = getWeGameUserContext(event);
     const { accounts, bindingsTotal } = await getRocomAccounts(context);
 
-    const img = await renderComponentIsHtmlToBuffer(RocomAccountListCard, {
-      data: buildRocomAccountsCardData(accounts, bindingsTotal)
-    });
-
-    if (typeof img === 'boolean') {
-      md.addText(buildRocomAccountsText(accounts, bindingsTotal));
-      format.addMarkdown(md);
-      void message.send({ format });
-
+    if (
+      await reply(message, undefined, () =>
+        renderComponentIsHtmlToBuffer(RocomAccountListCard, {
+          data: buildRocomAccountsCardData(accounts, bindingsTotal)
+        })
+      )
+    )
       return;
-    }
 
-    format.addImage(img);
+    md.addText(buildRocomAccountsText(accounts, bindingsTotal));
+    format.addMarkdown(md);
+    await message.send({ format });
   } catch (error) {
     md.addText(`查询洛克账号列表失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    void message.send({ format });
-
-    return;
+    await message.send({ format });
   }
-
-  void message.send({ format });
 };

@@ -60,9 +60,9 @@ export default async () => {
           current ? `当前默认账号：${getBindingName(current)}` : '当前已没有可用绑定账号。'
         ].join('\n')
       ),
-      nav('账号帮助', '账号列表')
+      nav('账号帮助', '绑定列表')
     );
   } catch (error) {
-    await sendNotice(message, buildTextFormat(error instanceof Error ? error.message : 'WeGame 账号操作失败'), nav('账号帮助', '账号列表'));
+    await sendNotice(message, buildTextFormat(error instanceof Error ? error.message : 'WeGame 账号操作失败'), nav('账号帮助', '绑定列表'));
   }
 };

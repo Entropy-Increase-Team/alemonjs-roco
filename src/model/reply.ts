@@ -30,7 +30,7 @@ export async function dispatchBubble(submit: (format: Payload) => Promise<unknow
     receipts.every(item => {
       const media = item?.media;
 
-      return media?.reason === 'MESSAGE_COMBINATION_UNSUPPORTED' && media.rejectedBeforeDelivery === true;
+      return item?.code !== 2000 && media?.reason === 'MESSAGE_COMBINATION_UNSUPPORTED' && media.rejectedBeforeDelivery === true;
     })
   )
     return submit(format);
@@ -69,7 +69,7 @@ export async function reply(message: Sender, text: string | undefined, render?: 
 
 export function addKeys(format: ReturnType<typeof Format.create>, buttons: string[][]) {
   const keys = Format.createButtonGroup();
-  const size = Math.max(3, Math.ceil(buttons.length / 5));
+  const size = Math.min(5, Math.max(3, Math.ceil(buttons.length / 5)));
 
   buttons.slice(0, 25).forEach(([label, cmd], i) => {
     if (buttons.length === 13 ? [0, 3, 6, 9, 11].includes(i) : i % size === 0) keys.addRow();

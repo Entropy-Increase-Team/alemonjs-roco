@@ -87,7 +87,7 @@ export function homeNotices(payload: Record<string, unknown>, uid: string, topic
   return [...new Map(events.map(e => [e.id, e])).values()];
 }
 async function deliver(sub: Sub, text: string, active: () => Promise<boolean> = () => Promise.resolve(true)) {
-  const format = await pushCard(sub.topic === '公告' ? '公告更新' : sub.topic === '菜园' ? '菜园提醒' : '灵感提醒', text);
+  const deliverCard = await pushCard(sub.topic === '公告' ? '公告更新' : sub.topic === '菜园' ? '菜园提醒' : '灵感提醒', text);
   const buttons =
     sub.topic === '公告'
       ? [['查看公告', '/洛克公告 ID' + sub.pending[0].id]]
@@ -98,7 +98,7 @@ async function deliver(sub: Sub, text: string, active: () => Promise<boolean> = 
 
   buttons.push(['提醒列表', '/洛克提醒列表']);
   if (!(await active())) return true;
-  const result = await sendDirect(sub, format, buttons);
+  const result = await deliverCard(format => sendDirect(sub, format, buttons), active);
 
   return accepted(result);
 }

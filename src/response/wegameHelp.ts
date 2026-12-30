@@ -12,7 +12,7 @@ export default async () => {
     Array.isArray(data.categories) && data.categories.some((group: { items?: unknown[] }) => Array.isArray(group.items) && group.items.length > 0);
 
   await reply(message, buildWeGameHelpText(), hasHelpItems ? () => renderComponentIsHtmlToBuffer(WeGameHelpCard, { data }) : undefined, [
-    ...nav('账号帮助', '账号列表', '帮助'),
+    ...nav('账号帮助', '绑定列表', '帮助'),
     ['QQ登录', '/wgqq登录 '],
     ['微信登录', '/wgwx登录 ']
   ]);

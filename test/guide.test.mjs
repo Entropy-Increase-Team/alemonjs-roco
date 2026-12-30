@@ -171,3 +171,50 @@ test('二维码、账号、换蛋与推送卡片保留标题，超长或渲染�
   }
   assert.equal(calls.length, 8);
 });
+
+test('主动卡片仅在明确未送达且订阅仍有效时回退，保留按钮和提及', async t => {
+  const { pushCard } = await import('../lib/model/bubbles.js');
+  const { dispatchBubble } = await import('../lib/model/reply.js');
+  t.mock.method(Playwright.prototype, 'render', async () => Buffer.from('mock-image'));
+  const rejected = { code: 4000, media: { stage: 'upload' } };
+  const unsupported = { code: 4000, media: { rejectedBeforeDelivery: true, reason: 'MESSAGE_COMBINATION_UNSUPPORTED' } };
+  const deliver = await pushCard('收蛋提醒', '可收取 3 枚蛋', true);
+  for (const [receipts, active, expected] of [
+    [[unsupported, rejected, true], true, 3],
+    [[rejected], false, 1],
+    [[undefined], true, 1],
+    [[[rejected, { code: 2000 }]], true, 1],
+    [[{ ...unsupported, code: 2000 }], true, 1]
+  ]) {
+    const calls = [];
+    await deliver(format => dispatchBubble(async payload => {
+      calls.push(JSON.stringify(payload.value));
+      return receipts.shift();
+    }, format, [['收蛋状态', '/洛克家园状态 123']]), () => Promise.resolve(active));
+    assert.equal(calls.length, expected);
+    if (expected === 3) {
+      assert.ok(!calls[1].includes('收蛋状态'));
+      assert.match(calls[2], /可收取 3 枚蛋/);
+      assert.match(calls[2], /洛克家园状态 123/);
+      assert.match(calls[2], /mention/i);
+    }
+  }
+});
+
+test('二维码渲染失败保留扫码提示，明确拒收时只给重试入口，未知回执不补发', async t => {
+  const { sendLogin } = await import('../lib/response/wegameResponseShared.js');
+  const { default: QRCode } = await import('qrcode');
+  const source = await QRCode.toDataURL('test');
+  t.mock.method(Playwright.prototype, 'render', async () => { throw Error('render'); });
+  for (const receipt of [true, undefined, { code: 4000, media: { stage: 'upload' } }]) {
+    const calls = [];
+    const result = await sendLogin({send: async ({format}) => {
+      calls.push(JSON.stringify(format.value));
+      return calls.length === 1 ? receipt : true;
+    }}, 'QQ', source);
+    assert.equal(result, receipt === true);
+    assert.equal(calls.length, receipt?.media ? 2 : 1);
+    assert.ok(calls[0].includes('请勿转发二维码') && calls[0].includes('/wg账号列表'));
+    if (receipt?.media) assert.ok(calls[1].includes('重新登录') && !calls[1].includes('Buffer'));
+  }
+});

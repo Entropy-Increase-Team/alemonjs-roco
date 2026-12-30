@@ -1,10 +1,10 @@
 import { sendNotice } from '@src/model/reply';
-import { nav } from '@src/model/bubbles';
+import { choiceGroup, nav } from '@src/model/bubbles';
 import { reply, waiting } from '@src/model/reply';
 import WeGameBindingListCard from '@src/img/views/WeGameBindingListCard';
 import { buildBindingsText, buildWeGameBindingListCardData, getSavedCredential, getWeGameBindings, getWeGameUserContext } from '@src/model/wegameAccount';
 import { buildTextFormat } from '@src/response/wegameResponseShared';
-import { useEvent, useMessage } from 'alemonjs';
+import { useEvent, useMessage, useRoute } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 
 export default async () => {
@@ -12,6 +12,8 @@ export default async () => {
     selects: ['private.message.create', 'message.create', 'interaction.create', 'private.interaction.create']
   });
   const [message] = useMessage();
+  const [route] = useRoute();
+  const { choices } = choiceGroup(route.rawArgs.join(' '));
   const context = getWeGameUserContext(event);
 
   const finish = waiting(message, '正在查询，请稍候…');
@@ -21,7 +23,7 @@ export default async () => {
     const saved = await getSavedCredential(context.userKey);
 
     if (bindings.length === 0) {
-      const lines = ['当前还没有已绑定的 WeGame 账号，请先发送 #wgqq登陆 或 #wgwx登陆。'];
+      const lines = ['当前还没有已绑定的 WeGame 账号，请私聊机器人发送 /wgqq登录 或 /wgwx登录。'];
 
       if (saved?.frameworkToken) {
         lines.push('本地存在最近一次登录凭证，但服务端还没有返回绑定列表。');
@@ -41,7 +43,11 @@ export default async () => {
         }),
       [
         ...nav('账号帮助', '档案', '账号诊断'),
-        ...bindings.slice(0, 6).map((_, i) => ['切换 ' + (i + 1), '/wg切换账号 ' + (i + 1) + ' ']),
+        ...choices(
+          '/wg账号列表',
+          bindings.map((_, i) => ['切换 ' + (i + 1), '/wg切换账号 ' + (i + 1) + ' '])
+        ),
+        ['删除绑定', '/wg删除账号 '],
         ['QQ登录', '/wgqq登录 '],
         ['微信登录', '/wgwx登录 ']
       ]

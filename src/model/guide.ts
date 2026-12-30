@@ -17,7 +17,8 @@ const shortcuts: Record<string, string[][]> = {
   账号: [
     ['QQ登录', '/wgqq登录 '],
     ['微信登录', '/wgwx登录 '],
-    ['账号列表', '/洛克账号列表'],
+    ['角色列表', '/洛克账号列表'],
+    ['绑定列表', '/wg账号列表'],
     ['绑定UID', '/洛克绑定UID ']
   ],
   精灵: [
@@ -30,7 +31,7 @@ const shortcuts: Record<string, string[][]> = {
   图鉴: [
     ['查图鉴', '/洛克图鉴 '],
     ['查技能', '/洛克技能 '],
-    ['属性筛选', '/洛克宠物'],
+    ['属性筛选', '/洛克宠物 属性'],
     ['百科', '/洛克百科']
   ],
   查询: ['档案', '家园', '战绩', '阵容', '远行商人'].map(x => [x, '/洛克' + x]),
@@ -74,7 +75,7 @@ const homeGroups = [
 ];
 
 function classify(title: string) {
-  if (/周更新/.test(title)) return '查询';
+  if (/周更新|版本更新|家园精灵/.test(title)) return '查询';
   if (/订阅|提醒列表/.test(title)) return '订阅';
   if (/运行诊断|失效账号预览|更新|^\/wg(配置|模块|帮助)/.test(title)) return '管理';
   if (/^\/wg|账号|uid/i.test(title.split(' ')[0])) return '账号';
@@ -104,10 +105,12 @@ export async function guide(topic: string) {
       add(classify(cmd), item(cmd, entry.desc));
     }
   }
+  add('账号', item('/洛克登录', '查看登录方式，扫码请在私聊中进行'));
   add('图鉴', item('/火花图鉴', '也可以直接用精灵名查询'));
   add('图鉴', item('/迪莫技能', '查看精灵图鉴中的技能表'));
   add('管理', item('/洛克素材', '查看可选素材状态'));
-  for (const action of actions) add('管理', item('/洛克' + action + '素材 精灵', action + '精灵包，可改为高清'));
+  for (const action of actions)
+    add('管理', item('/洛克' + action + '素材 精灵', action === '卸载' ? '指定范围，60 秒内确认卸载' : action + '精灵包，可改为高清'));
   const categories = topic
     ? Object.keys(topics)
         .filter(key => groups.has(key) && (topic === '完整' || topic === key))
@@ -115,7 +118,12 @@ export async function guide(topic: string) {
     : homeGroups;
 
   data.title = '洛克王国世界' + topic + '帮助';
-  data.subtitle = topic ? '/洛克帮助 返回首页  ·  /洛克完整帮助 查看全部' : '首次使用请私聊发送 /洛克账号帮助';
+  data.subtitle =
+    topic === '完整'
+      ? '/洛克帮助 返回首页  ·  参数请替换为自己的数据'
+      : topic
+        ? '/洛克帮助 返回首页  ·  /洛克完整帮助 查看全部'
+        : '首次使用请私聊发送 /洛克账号帮助';
   data.footerBrand = '支持 /、#、＃ 前缀，原有 + 快捷指令仍可使用';
   data.categories = categories;
   const text = [data.title, data.subtitle, ...categories.map(g => [g.title, ...g.items.map(i => i.title + '  ' + i.desc)].join('\n')), data.footerBrand].join(

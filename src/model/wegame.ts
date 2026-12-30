@@ -119,12 +119,7 @@ export function buildWeGameHelpText(): string {
 }
 
 export function buildWeGameInstalledModuleHintText(): string {
-  return [
-    '已安装游戏组件，常用核心命令：',
-    '`#wg更新` - 更新 WeGame 核心插件与全部已安装模块',
-    '`#wg更新 [模块名]` - 仅更新指定模块',
-    '更多帮助请查看 +帮助'
-  ].join('\n');
+  return ['当前应用使用内置游戏模块。', '发送 /wg模块 查看已接入模块，发送 /洛克帮助 打开手册。'].join('\n');
 }
 
 export function getWeGameHelpCardData() {
@@ -173,11 +168,8 @@ export function buildWeGameCatalogText(): string {
   }
 
   lines.push('');
-  lines.push('远程可下载模块：');
-  lines.push('当前应用不提供远程模块仓库。');
-  lines.push('');
-  lines.push(`下载命令：${formatCommand('模块下载 <模块名>')}`);
-  lines.push(`更新命令：${formatCommand('更新 [模块名]')}`);
+  lines.push('模块随应用发布，不支持单独下载或更新。');
+  lines.push('查看配置：/wg配置 rocom', '查看指令：/洛克帮助');
 
   return lines.join('\n');
 }

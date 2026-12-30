@@ -32,7 +32,7 @@ export default async (e: EventsEnum) => {
         message,
         '账号诊断',
         await credentialReport(getWeGameUserContext({ current: event }), cmd.endsWith('刷新账号')),
-        nav('账号列表', '刷新账号', '账号帮助')
+        nav('绑定列表', '账号列表', '刷新账号', '账号帮助')
       );
 
       return;

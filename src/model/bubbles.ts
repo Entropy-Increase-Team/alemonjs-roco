@@ -1,9 +1,9 @@
 import NoticeCard, { type SheetName } from '@src/img/views/NoticeCard';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 import { Format } from 'alemonjs';
-import { reply, validImage } from './reply';
+import { reply, validImage, definitelyRejected } from './reply';
 
-export const nav = (...names: string[]) => names.map(name => [name, '/洛克' + name]);
+export const nav = (...names: string[]) => names.map(name => [name, name === '绑定列表' ? '/wg账号列表' : '/洛克' + name]);
 export function pages(prefix: string, page: number, total: number) {
   const rows: string[][] = [];
 
@@ -24,19 +24,30 @@ export function sheet(message: Parameters<typeof reply>[0], title: SheetName, te
 }
 export async function pushCard(title: SheetName, text: string, mention = false) {
   const image = await renderSheet(title, text).catch(() => false);
-  const format = Format.create();
+  const build = (buffer?: Buffer) => {
+    const format = Format.create();
 
-  if (mention) {
-    const md = Format.createMarkdown();
+    if (mention) {
+      const md = Format.createMarkdown();
 
-    md.addMention();
-    md.addNewline();
-    format.addMarkdown(md);
-  }
-  if (validImage(image)) format.addImage(image);
-  else format.addText(text);
+      md.addMention();
+      md.addNewline();
+      format.addMarkdown(md);
+    }
+    if (buffer) format.addImage(buffer);
+    else format.addText(text);
 
-  return format;
+    return format;
+  };
+  const buffer = validImage(image) ? image : undefined;
+
+  return async (send: (format: ReturnType<typeof Format.create>) => Promise<unknown>, active = () => Promise.resolve(true)) => {
+    const result = await send(build(buffer));
+
+    if (buffer && definitelyRejected(result) && (await active())) return send(build());
+
+    return result;
+  };
 }
 
 // 只切换选择按钮，业务页码和筛选条件不变。

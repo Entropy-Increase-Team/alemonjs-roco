@@ -386,23 +386,29 @@ export async function queryRocomEggStatus(uid: string, userIdentifier = '', opti
 }
 
 async function sendSubscriptionMessage(subscription: EggSubscription, lines: string[]): Promise<void> {
-  const format = await pushCard('收蛋提醒', lines.join('\n'), Boolean(subscription.mention_all && subscription.target_type !== TARGET_PRIVATE));
+  const deliverCard = await pushCard('收蛋提醒', lines.join('\n'), Boolean(subscription.mention_all && subscription.target_type !== TARGET_PRIVATE));
 
-  if (!(await enqueue(async () => (await readAllSubscriptions())[subscription.key]?.revision === subscription.revision))) return;
+  const active = () => enqueue(async () => (await readAllSubscriptions())[subscription.key]?.revision === subscription.revision);
+
+  if (!(await active())) return;
   const isPrivate = subscription.target_type === TARGET_PRIVATE;
-  const result = await sendDirect(
-    {
-      bot: subscription.bot_id,
-      platform: subscription.platform,
-      destination: subscription.destination,
-      private: isPrivate,
-      target: isPrivate ? subscription.user_id : subscription.group_id
-    },
-    format,
-    [
-      ['收蛋状态', '/洛克家园状态 ' + subscription.target_uid],
-      ['家园订阅', '/洛克我的家园订阅']
-    ]
+  const result = await deliverCard(
+    format =>
+      sendDirect(
+        {
+          bot: subscription.bot_id,
+          platform: subscription.platform,
+          destination: subscription.destination,
+          private: isPrivate,
+          target: isPrivate ? subscription.user_id : subscription.group_id
+        },
+        format,
+        [
+          ['收蛋状态', '/洛克家园状态 ' + subscription.target_uid],
+          ['家园订阅', '/洛克我的家园订阅']
+        ]
+      ),
+    active
   );
 
   if (!accepted(result)) throw new Error('平台未确认家园提醒');

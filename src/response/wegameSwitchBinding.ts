@@ -53,9 +53,9 @@ export default async () => {
           .filter(Boolean)
           .join('\n')
       ),
-      nav('账号帮助', '账号列表')
+      nav('账号帮助', '绑定列表')
     );
   } catch (error) {
-    await sendNotice(message, buildTextFormat(error instanceof Error ? error.message : 'WeGame 账号操作失败'), nav('账号帮助', '账号列表'));
+    await sendNotice(message, buildTextFormat(error instanceof Error ? error.message : 'WeGame 账号操作失败'), nav('账号帮助', '绑定列表'));
   }
 };

@@ -1,5 +1,5 @@
 import { renderSheet, nav, fill } from '@src/model/bubbles';
-import { sendNotice, validImage } from '@src/model/reply';
+import { accepted, definitelyRejected, dispatchBubble, sendNotice, validImage } from '@src/model/reply';
 import { Format } from 'alemonjs';
 
 export function buildTextFormat(text: string) {
@@ -77,14 +77,31 @@ export async function sendLogin(message: Parameters<typeof sendNotice>[0], provi
   const format = Format.create();
 
   if (/^(?:iVBOR|\/9j\/|R0lGOD)[a-zA-Z0-9+/=]+$/.test(raw)) {
+    const original = Buffer.from(raw, 'base64');
+
+    if (!validImage(original)) throw new Error('登录二维码过大或为空，请重新登录。');
     const mime = raw.startsWith('iVBOR') ? 'png' : raw.startsWith('R0l') ? 'gif' : 'jpeg';
     const image = await renderSheet(provider === 'QQ' ? 'QQ登录' : '微信登录', text, 'data:image/' + mime + ';base64,' + raw).catch(() => false);
 
-    format.addImage(validImage(image) ? image : Buffer.from(raw, 'base64'));
+    if (validImage(image)) format.addImage(image);
+    else {
+      format.absorb(buildTextFormat(text));
+      format.addImage(original);
+    }
   } else format.absorb(buildTextImageFormat(text, source));
   const other = provider === 'QQ' ? fill('微信登录', '/wgwx登录') : fill('QQ登录', '/wgqq登录');
 
-  return sendNotice(message, format, [other, ...nav('账号列表', '账号帮助')]);
+  const buttons = [other, ...nav('绑定列表', '账号帮助')];
+  const receipt = await dispatchBubble(payload => message.send({ format: payload }), format, buttons).catch(() => undefined);
+
+  if (accepted(receipt)) return true;
+  if (definitelyRejected(receipt)) {
+    const retry = fill('重新登录', provider === 'QQ' ? '/wgqq登录' : '/wgwx登录');
+
+    await sendNotice(message, buildTextFormat('二维码发送失败，请重新登录。'), [retry, ...buttons]);
+  }
+
+  return false;
 }
 
 const loginSessions = new Set<string>();

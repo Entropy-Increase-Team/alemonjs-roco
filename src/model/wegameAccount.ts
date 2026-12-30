@@ -741,7 +741,7 @@ export function buildWeGameBindingListCardData(bindings: WeGameBinding[]): WeGam
       subtitle: '当前还没有已绑定的 WeGame 账号',
       bindings: [],
       emptyText: '暂无已绑定的 WeGame 账号',
-      tip: '请先发送 #wgqq登陆 或 #wgwx登陆 绑定账号',
+      tip: '请私聊机器人发送 /wgqq登录 或 /wgwx登录 绑定账号',
       copyright: 'alemonjs-roco · WeGame'
     };
   }

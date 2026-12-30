@@ -44,14 +44,14 @@ export default async () => {
     const credential = await waitWeGameLogin(context.userIdentifier, context.userKey, 'wechat', frameworkToken, {
       onStatusChange: async status => {
         if (status === 'scanned') {
-          await sendNotice(message, buildTextFormat(`微信二维码状态：${getLoginStatusText(status)}。`), nav('账号帮助', '账号列表'));
+          await sendNotice(message, buildTextFormat(`微信二维码状态：${getLoginStatusText(status)}。`), nav('账号帮助', '绑定列表'));
         }
       }
     });
     const bindings = await syncWeGameBindings(context);
     const active = pickActiveBinding(bindings);
 
-    await sendNotice(message, buildTextFormat(buildWeGameLoginSuccessText(active, credential)), nav('档案', '家园', '精灵列表', '账号列表'));
+    await sendNotice(message, buildTextFormat(buildWeGameLoginSuccessText(active, credential)), nav('档案', '家园', '精灵列表', '绑定列表'));
   } catch (error) {
     await sendNotice(message, buildTextFormat(error instanceof Error ? error.message : 'WeGame 账号操作失败'), [
       ['QQ登录', '/wgqq登录 '],

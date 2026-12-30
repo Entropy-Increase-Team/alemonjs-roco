@@ -494,6 +494,18 @@ test('real Expose business flows with isolated backend and persistence', async t
         assert.ok(html.includes(title),text+' '+m.text.slice(0,80));
         assert.ok(m.commands.includes('/洛克'+cmd),text+' '+m.commands.join(','));
       }
+      bindings.set('many-accounts', Array.from({ length: 8 }, (_, i) => ({ id: 'binding-' + i, nickname: '玩家' + i, isValid: true })));
+      const list = async text => {
+        const result = await app.dispatch(app.events.privateMessage({ text, userId: 'many-accounts', platform: 'qq-bot', botId: 'bot-a', messageId: text }));
+        assert.equal(result.messages.length, 1);
+        return result.messages[0].commands.map(cmd => cmd.trim());
+      };
+      const first = await list('/wg账号列表');
+      assert.ok(first.includes('/wg删除账号') && first.includes('/wg账号列表 第2组'), first.join(','));
+      await app.clock.advance(1100);
+      const second = await list('/wg账号列表 第2组');
+      assert.ok(second.includes('/wg切换账号 8') && second.includes('/wg账号列表 第1组'), second.join(','));
+      assert.ok(!second.includes('/wg切换账号 1'));
       qrFailures.add('private-qr');
       await app.dispatch(app.events.privateMessage({text:'/wgqq登录',messageId:'private-login',userId:'private-qr',platform:'qq-bot',botId:'bot-a'}));
       assert.ok(requests.some(item=>item.path.endsWith('/qr')&&item.user==='private-qr'));

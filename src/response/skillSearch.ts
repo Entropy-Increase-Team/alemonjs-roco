@@ -1,24 +1,21 @@
+import { sheet, nav, fill, choiceGroup } from '@src/model/bubbles';
 import { reply } from '@src/model/reply';
 import { searchSkill } from '@src/data/index';
 import SkillWikiCard from '@src/img/views/SkillWikiCard';
-import { Format, useMessage, useRoute } from 'alemonjs';
+import { useMessage, useRoute } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 
 export default async () => {
   const [route] = useRoute();
   const [message] = useMessage();
 
-  const format = Format.create();
-  const md = Format.createMarkdown();
-  const input = String(route.param('keyword') ?? '').trim();
+  const { args: input, choices } = choiceGroup(String(route.param('keyword') ?? ''));
 
   const page = Number(input.match(/\s+第(\d+)页$/)?.[1] ?? 1);
   const skillName = input.replace(/\s+第\d+页$/, '');
 
   if (!skillName) {
-    md.addText('[洛克王国] 请输入技能名，例如: #洛克技能 闪光冲击');
-    format.addMarkdown(md);
-    await message.send({ format });
+    await sheet(message, '暂无结果', '[洛克王国] 请输入技能名，例如: #洛克技能 闪光冲击', [fill('重新查询', '/洛克技能'), ...nav('宠物', '图鉴帮助')]);
 
     return;
   }
@@ -26,16 +23,14 @@ export default async () => {
   const results = searchSkill(skillName);
 
   if (results.length === 0) {
-    md.addText(`[洛克王国] 未找到技能「${skillName}」`);
-    format.addMarkdown(md);
-    await message.send({ format });
+    await sheet(message, '暂无结果', `[洛克王国] 未找到技能「${skillName}」`, [fill('重新查询', '/洛克技能'), ...nav('宠物', '图鉴帮助')]);
 
     return;
   }
 
   const names = [...new Set(results.map(r => r.skill.name))];
   const exact = names.includes(skillName) || names.length === 1;
-  const primary = results[0];
+  const primary = results.find(r => r.skill.name === skillName) ?? results[0];
   const all = Array.from(new Set(results.filter(({ skill }) => skill.name === primary.skill.name && skill.element === primary.skill.element).map(r => r.pet)));
   const pages = Math.ceil((exact ? all.length : names.length) / (exact ? 20 : 10));
 
@@ -52,7 +47,7 @@ export default async () => {
   if (!exact) {
     const options = names.slice((page - 1) * 10, page * 10);
 
-    await reply(message, '请选择技能 ' + page + '/' + pages + '\n' + options.join('、'), undefined, [
+    await sheet(message, '技能候选', '请选择技能 ' + page + '/' + pages + '\n' + options.join('\n'), [
       ...buttons,
       ...options.map(name => [name, '/洛克技能 ' + name])
     ]);
@@ -80,6 +75,12 @@ export default async () => {
           resultHint: '关联精灵 · 第 ' + page + ' / ' + pages + ' 页'
         }
       }),
-    [...buttons, ...pets.slice(0, 3).map(p => [p.name, '/洛克图鉴 ' + p.name])]
+    [
+      ...buttons,
+      ...choices(
+        '/洛克技能 ' + input,
+        pets.map(p => [p.name, '/洛克图鉴 ' + p.name])
+      )
+    ]
   );
 };

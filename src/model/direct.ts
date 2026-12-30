@@ -1,3 +1,4 @@
+import { dispatchBubble } from './reply';
 import { Format, getConfigValue, MessageDirect } from 'alemonjs';
 
 type Target = { bot: string; target: string; private: boolean; platform?: string; destination?: string };
@@ -28,10 +29,13 @@ export function deliveryAddress(scope: Target) {
   return (scope.private ? 'C2C:' : 'GROUP:') + target;
 }
 
-export function sendDirect(scope: Target, format: ReturnType<typeof Format.create>) {
+export function sendDirect(scope: Target, format: ReturnType<typeof Format.create>, buttons: string[][] = []) {
   const direct = MessageDirect.create();
   const BotId = scope.bot;
   const address = deliveryAddress(scope);
 
-  return scope.private ? direct.sendToUser({ OpenID: address, BotId, format }) : direct.sendToChannel({ SpaceId: address, BotId, format });
+  const submit = (format: ReturnType<typeof Format.create>) =>
+    scope.private ? direct.sendToUser({ OpenID: address, BotId, format }) : direct.sendToChannel({ SpaceId: address, BotId, format });
+
+  return dispatchBubble(submit, format, buttons);
 }

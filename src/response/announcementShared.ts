@@ -19,7 +19,10 @@ export async function announce(message: Parameters<typeof reply>[0], scope: stri
   const original = suffix.match(/^(?:公告|最新|资讯|活动)?\s*ID([1-9]\d{0,14})\s+原文$/i);
 
   if (original) {
-    await reply(message, originalArticle(Number(original[1])));
+    await reply(message, originalArticle(Number(original[1])), undefined, [
+      ['公告列表', '/洛克公告'],
+      ['阅读公告', '/洛克公告 ID' + original[1]]
+    ]);
 
     return;
   }
@@ -36,6 +39,7 @@ export async function announce(message: Parameters<typeof reply>[0], scope: stri
 
     if (page > 1) buttons.push(['上一页', cmd + '第' + (page - 1) + '页']);
     if (page < totalPages) buttons.push(['下一页', cmd + '第' + (page + 1) + '页']);
+    buttons.push(['活动', '/洛克公告 活动'], ['周更新', '/洛克周更新'], ['订阅公告', '/洛克订阅公告 ']);
     const sent = await reply(
       message,
       [tab + ' 第' + page + '页', ...items.map((x, i) => i + 1 + '. ' + x.title + ' ID' + x.id)].join('\n'),

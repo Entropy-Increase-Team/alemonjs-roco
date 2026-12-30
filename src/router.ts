@@ -425,7 +425,7 @@ baseGroup.use(
     path: 'wg删除账号',
     schema: {
       usage: '#wg删除账号 <序号>',
-      args: [{ name: 'index', rules: [{ required: true }] }]
+      args: [{ name: 'index', rules: [{ required: true }] }, { name: 'confirm' }]
     }
   },
   () => import('@src/response/wegameDeleteBinding')

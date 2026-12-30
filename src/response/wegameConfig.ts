@@ -1,3 +1,4 @@
+import { nav, sendNotice } from '@src/model/bubbles';
 import { buildWeGameConfigRegistryText, buildWeGameConfigSummary } from '@src/model/wegameConfig';
 import { Format, useMessage, useRoute } from 'alemonjs';
 
@@ -24,12 +25,12 @@ export default async () => {
       ].join('\n')
     );
     format.addMarkdown(md);
-    void message.send({ format });
 
-    return;
+    return sendNotice(message, format, nav('账号帮助', '管理帮助'));
   }
 
   md.addText(await buildWeGameConfigSummary(code));
   format.addMarkdown(md);
-  void message.send({ format });
+
+  return sendNotice(message, format, nav('账号帮助', '管理帮助'));
 };

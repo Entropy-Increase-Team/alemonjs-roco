@@ -1,7 +1,8 @@
+import { nav } from '@src/model/bubbles';
 import { reply } from '@src/model/reply';
 import WeGameHelpCard from '@src/img/views/WeGameHelp';
 import { buildWeGameHelpText, getWeGameHelpCardData } from '@src/model/wegame';
-import { Format, useMessage } from 'alemonjs';
+import { useMessage } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 
 export default async () => {
@@ -10,30 +11,9 @@ export default async () => {
   const hasHelpItems =
     Array.isArray(data.categories) && data.categories.some((group: { items?: unknown[] }) => Array.isArray(group.items) && group.items.length > 0);
 
-  if (!hasHelpItems) {
-    const format = Format.create();
-    const md = Format.createMarkdown();
-
-    md.addText(buildWeGameHelpText());
-    format.addMarkdown(md);
-    await message.send({ format });
-
-    return;
-  }
-
-  if (
-    await reply(message, undefined, () =>
-      renderComponentIsHtmlToBuffer(WeGameHelpCard, {
-        data
-      })
-    )
-  )
-    return;
-
-  const format = Format.create();
-  const md = Format.createMarkdown();
-
-  md.addText(buildWeGameHelpText());
-  format.addMarkdown(md);
-  await message.send({ format });
+  await reply(message, buildWeGameHelpText(), hasHelpItems ? () => renderComponentIsHtmlToBuffer(WeGameHelpCard, { data }) : undefined, [
+    ...nav('账号帮助', '账号列表', '帮助'),
+    ['QQ登录', '/wgqq登录 '],
+    ['微信登录', '/wgwx登录 ']
+  ]);
 };

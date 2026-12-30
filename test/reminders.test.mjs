@@ -128,6 +128,7 @@ test('私聊和群聊隔离，取消订阅后轮询不能复活旧记录', async
 });
 test('诊断对非主人隐藏，失败有记录，成功清除待补发', async () => {
   const app = createTestApp();
+  app.actions.on('media.resource.capabilities', () => [{code:4000,message:'unsupported'}]);
   let fail = true;
   const job = monitor('测试任务', '0 */5 * * * *', async () => {
     if (fail) throw new DeliveryError(2, 0);

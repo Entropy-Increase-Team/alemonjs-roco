@@ -13,6 +13,31 @@ export const actions = ['安装', '检查', '更新', '修复', '卸载'];
 const item = (title: string, desc: string) => ({ title, desc, example: title });
 const menu = Object.entries(topics).map(([topic, desc]) => item('/洛克' + topic + '帮助', desc));
 
+const shortcuts: Record<string, string[][]> = {
+  账号: [
+    ['QQ登录', '/wgqq登录 '],
+    ['微信登录', '/wgwx登录 '],
+    ['账号列表', '/洛克账号列表'],
+    ['绑定UID', '/洛克绑定UID ']
+  ],
+  精灵: [
+    ['精灵列表', '/洛克精灵列表'],
+    ['精灵面板', '/洛克精灵面板'],
+    ['查蛋', '/洛克查蛋 '],
+    ['配种', '/洛克配种 '],
+    ['换蛋广场', '/洛克换蛋广场']
+  ],
+  图鉴: [
+    ['查图鉴', '/洛克图鉴 '],
+    ['查技能', '/洛克技能 '],
+    ['属性筛选', '/洛克宠物'],
+    ['百科', '/洛克百科']
+  ],
+  查询: ['档案', '家园', '战绩', '阵容', '远行商人'].map(x => [x, '/洛克' + x]),
+  订阅: ['提醒列表', '我的家园订阅', '商人订阅详情', '我的换蛋订阅'].map(x => [x, '/洛克' + x]),
+  管理: ['素材', '运行诊断', '账号诊断', '检查素材'].map(x => [x, '/洛克' + x]),
+  完整: menu.slice(0, -1).map(x => [x.title.slice(3, 5), x.title])
+};
 const daily = [
   item('/洛克档案', '角色档案'),
   item('/洛克家园', '我的家园'),
@@ -101,7 +126,7 @@ export async function guide(topic: string) {
     data,
     text,
     buttons: topic
-      ? [['首页', '/洛克帮助'], ...(topic === '完整' ? [] : [['完整', '/洛克完整帮助']])]
+      ? [...(shortcuts[topic] ?? []), ['首页', '/洛克帮助'], ...(topic === '完整' ? [] : [['完整', '/洛克完整帮助']])]
       : [...daily.map(i => [i.desc === '精灵列表' ? '精灵列表' : i.desc.slice(-2), i.title]), ...menu.map(i => [i.title.slice(3, 5), i.title])]
   };
 }

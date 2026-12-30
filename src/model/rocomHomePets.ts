@@ -670,6 +670,7 @@ function buildFeatureInfo(
 }
 
 export type RocomHomePetListCard = {
+  petGid: string;
   id: string;
   name: string;
   level: string;
@@ -807,6 +808,7 @@ export function buildHomePetsRenderData(payload: Record<string, unknown>, uid: s
     const eggText = eggReady ? '可收蛋' : predictedEggTime > 0 ? `${formatEggRemaining(predictedEggTime, now)}后生蛋` : '';
 
     pets.push({
+      petGid,
       id: String(petId || ''),
       name: petName,
       level: normalizeText(pet.level ?? di.level) || '--',
@@ -1171,8 +1173,8 @@ export async function getRocomHomePets(
 export async function getRocomHomePetDetail(
   context: WeGameContext,
   uid: string,
-  petGid = 0,
-  npcId = 0,
+  petGid: number | string = 0,
+  npcId: number | string = 0,
   options: { onQueued?: () => void | Promise<void> } = {}
 ): Promise<{ payload: Record<string, unknown>; renderData: RocomHomePetDetailCardData }> {
   const data: Record<string, string | number> = {

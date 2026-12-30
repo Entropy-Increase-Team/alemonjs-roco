@@ -1,3 +1,4 @@
+import { nav, sendNotice } from '@src/model/bubbles';
 import {
   buildWeGameLoginSuccessText,
   createWeGameLogin,
@@ -6,7 +7,7 @@ import {
   syncWeGameBindings,
   waitWeGameLogin
 } from '@src/model/wegameAccount';
-import { buildTextFormat, buildTextImageFormat, getLoginStatusText } from '@src/response/wegameResponseShared';
+import { beginLogin, buildTextFormat, sendLogin, getLoginStatusText } from '@src/response/wegameResponseShared';
 import { useEvent, useMessage } from 'alemonjs';
 
 export default async () => {
@@ -14,7 +15,20 @@ export default async () => {
     selects: ['private.message.create', 'message.create', 'interaction.create', 'private.interaction.create']
   });
   const [message] = useMessage();
+
+  if (!String(event.current.name).startsWith('private.')) {
+    await sendNotice(message, buildTextFormat('为保护账号，请私聊机器人发送 /wgqq登录 或 /wgwx登录。'), nav('账号帮助'));
+
+    return;
+  }
   const context = getWeGameUserContext(event);
+  const release = beginLogin(context.userIdentifier);
+
+  if (!release) {
+    await sendNotice(message, buildTextFormat('已有登录正在进行，请完成扫码或等待本次登录过期。'), nav('账号帮助'));
+
+    return;
+  }
 
   try {
     const qrData = await createWeGameLogin(context.userIdentifier, 'qq');
@@ -25,28 +39,26 @@ export default async () => {
       throw new Error('接口未返回完整二维码信息');
     }
 
-    void message.send({
-      format: buildTextImageFormat(['请使用另外一台设备的 QQ 扫描下方二维码完成 WeGame 登录。', '登录成功后会自动同步到账号绑定列表。'].join('\n'), qrImage)
-    });
+    if (!(await sendLogin(message, 'QQ', qrImage))) return;
 
     const credential = await waitWeGameLogin(context.userIdentifier, context.userKey, 'qq', frameworkToken, {
-      onStatusChange: status => {
+      onStatusChange: async status => {
         if (status === 'scanned') {
-          void message.send({
-            format: buildTextFormat(`QQ二维码状态：${getLoginStatusText(status)}。`)
-          });
+          await sendNotice(message, buildTextFormat(`QQ二维码状态：${getLoginStatusText(status)}。`), nav('账号帮助', '账号列表'));
         }
       }
     });
     const bindings = await syncWeGameBindings(context);
     const active = pickActiveBinding(bindings);
 
-    void message.send({
-      format: buildTextFormat(buildWeGameLoginSuccessText(active, credential))
-    });
+    await sendNotice(message, buildTextFormat(buildWeGameLoginSuccessText(active, credential)), nav('档案', '家园', '精灵列表', '账号列表'));
   } catch (error) {
-    void message.send({
-      format: buildTextFormat(error instanceof Error ? error.message : 'WeGame 账号操作失败')
-    });
+    await sendNotice(message, buildTextFormat(error instanceof Error ? error.message : 'WeGame 账号操作失败'), [
+      ['QQ登录', '/wgqq登录 '],
+      ['微信登录', '/wgwx登录 '],
+      ...nav('账号诊断', '账号帮助')
+    ]);
+  } finally {
+    release();
   }
 };

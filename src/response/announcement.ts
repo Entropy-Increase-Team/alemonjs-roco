@@ -1,6 +1,6 @@
 import { weeklyNotice, originalArticle } from '@src/data/announcement';
 import { announce } from './announcementShared';
-import { reply } from '@src/model/reply';
+import { reply, waiting } from '@src/model/reply';
 import { useMessage, useRoute, type EventsEnum } from 'alemonjs';
 
 export default async (event: EventsEnum) => {
@@ -8,13 +8,18 @@ export default async (event: EventsEnum) => {
   const [message] = useMessage();
   const e = event as unknown as Record<string, unknown>;
 
+  const finish = waiting(message, '正在查询，请稍候…');
+
   try {
     if (/周更新|版本更新/.test(event.MessageText ?? '')) {
       const article = await weeklyNotice();
       const suffix = route.rawArgs.join(' ').trim();
 
       if (suffix === '原文') {
-        await reply(message, article.title + '\n' + originalArticle(article.id));
+        await reply(message, article.title + '\n' + originalArticle(article.id), undefined, [
+          ['周更新', '/洛克周更新'],
+          ['公告', '/洛克公告']
+        ]);
 
         return;
       }
@@ -28,5 +33,7 @@ export default async (event: EventsEnum) => {
       error instanceof Error && /^(近期未找到|用法|公告共|列表已过期|本页没有|正文共)/.test(error.message) ? error.message : '公告获取失败，请稍后重试';
 
     await reply(message, hint);
+  } finally {
+    finish();
   }
 };

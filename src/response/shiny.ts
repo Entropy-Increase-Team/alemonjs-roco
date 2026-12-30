@@ -1,7 +1,7 @@
 import { useEvent, useRoute, useMessage } from 'alemonjs';
 import { reply } from '@src/model/reply';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
-import { shinyReport } from '@src/model/shiny';
+import { shinyReport, archiveId } from '@src/model/shiny';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 import ShinyCard from '@src/img/views/ShinyCard';
 export default async () => {
@@ -10,8 +10,8 @@ export default async () => {
   const [message] = useMessage();
   const args = route.rawArgs.join(' ').trim();
 
-  if (args && !/^S5$/i.test(args)) {
-    await reply(message, '发送 /洛克赛季异色 查询当季，或追加 S5 查看历史资料');
+  if (args && args.toUpperCase() !== archiveId) {
+    await reply(message, '发送 /洛克赛季异色 查询当季，或追加 ' + archiveId + ' 查看历史资料');
 
     return;
   }
@@ -20,6 +20,6 @@ export default async () => {
   await reply(message, data.text, () => renderComponentIsHtmlToBuffer(ShinyCard, { data }), [
     ['周更新', '/洛克周更新'],
     ['日历', '/洛克日历'],
-    args ? ['当季', '/洛克赛季异色'] : ['历史 S5', '/洛克赛季异色 S5']
+    args ? ['当季', '/洛克赛季异色'] : ['历史 ' + archiveId, '/洛克赛季异色 ' + archiveId]
   ]);
 };

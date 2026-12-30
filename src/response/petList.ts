@@ -1,18 +1,31 @@
+import { sheet, nav, fill, choiceGroup } from '@src/model/bubbles';
 import { reply } from '@src/model/reply';
 import { withArtwork } from '@src/model/materials';
 import { allElements } from '@src/data/config';
 import { catalog, filterPetsByElement } from '@src/data/index';
 import PetListCard from '@src/img/views/PetListCard';
-import { Format, useMessage, useRoute } from 'alemonjs';
+import { useMessage, useRoute } from 'alemonjs';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 
 export default async () => {
   const [route] = useRoute();
   const [message] = useMessage();
 
-  const format = Format.create();
-  const md = Format.createMarkdown();
-  const args = route.rawArgs.map(item => String(item).trim()).filter(Boolean);
+  const { args: raw, choices } = choiceGroup(route.rawArgs.join(' '));
+
+  if (raw === '属性') {
+    await sheet(message, '属性筛选', '选择属性查看精灵图鉴\n' + allElements.join(' · '), [
+      ...choices(
+        '/洛克宠物 属性',
+        allElements.map(x => [x, '/洛克宠物 ' + x]),
+        10
+      ),
+      ...nav('图鉴帮助')
+    ]);
+
+    return;
+  }
+  const args = raw.split(/\s+/).filter(Boolean);
   const page = Number(/^\d+$/.test(args.at(-1) ?? '') ? args.pop() : 1);
   const elementName = args.join(' ');
 
@@ -21,9 +34,10 @@ export default async () => {
 
   if (elementName && elementName !== '全部') {
     if (!allElements.includes(elementName)) {
-      md.addText(`[洛克王国] 未知属性「${elementName}」\n可选属性: ${allElements.slice(1).join('、')}`);
-      format.addMarkdown(md);
-      void message.send({ format });
+      await sheet(message, '暂无结果', `[洛克王国] 未知属性「${elementName}」\n可选属性: ${allElements.slice(1).join('、')}`, [
+        fill('重新查询', '/洛克宠物'),
+        ...nav('宠物', '图鉴帮助')
+      ]);
 
       return;
     }
@@ -33,9 +47,7 @@ export default async () => {
   }
 
   if (pets.length === 0) {
-    md.addText(`[洛克王国] 没有找到${filterLabel}属性的宠物`);
-    format.addMarkdown(md);
-    void message.send({ format });
+    await sheet(message, '暂无结果', `[洛克王国] 没有找到${filterLabel}属性的宠物`, [fill('重新查询', '/洛克宠物'), ...nav('宠物', '图鉴帮助')]);
 
     return;
   }
@@ -51,6 +63,13 @@ export default async () => {
   const cmd = '/洛克宠物 ' + filterLabel + ' ';
   const buttons = [...(page > 1 ? [['上一页', cmd + (page - 1)]] : []), ...(page < pages ? [['下一页', cmd + (page + 1)]] : [])];
 
+  buttons.push(
+    ['切换属性', '/洛克宠物 属性'],
+    ...choices(
+      cmd + page,
+      rows.map(p => [p.name, '/洛克图鉴 ' + (p.sourceId ?? p.name)])
+    )
+  );
   await reply(
     message,
     filterLabel + ' ' + page + '/' + pages + '\n' + rows.map(p => p.name).join('、'),

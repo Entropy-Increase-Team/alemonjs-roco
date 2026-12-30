@@ -1,4 +1,6 @@
-import { reply } from '@src/model/reply';
+import { sendNotice } from '@src/model/reply';
+import { nav, pages, choiceGroup } from '@src/model/bubbles';
+import { waiting, reply } from '@src/model/reply';
 import { buildRocomPetListText, getRocomPetList } from '@src/model/rocomPets';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage, useRoute } from 'alemonjs';
@@ -11,36 +13,46 @@ export default async () => {
   });
   const [route] = useRoute();
   const [message] = useMessage();
-  const statusFormat = Format.create();
-  const statusMarkdown = Format.createMarkdown();
   const format = Format.create();
   const md = Format.createMarkdown();
 
-  const rawArgs = route.rawArgs.join(' ').trim();
+  const { args: rawArgs, choices } = choiceGroup(route.rawArgs.join(' '));
+
+  const finish = waiting(message, '正在查询，请稍候…');
 
   try {
-    statusMarkdown.addText('正在查询精灵列表，请稍后...');
-    statusFormat.addMarkdown(statusMarkdown);
-    void message.send({ format: statusFormat });
-
     const context = getWeGameUserContext(event);
     const result = await getRocomPetList(context, rawArgs);
 
-    if (
-      await reply(message, undefined, () =>
+    await reply(
+      message,
+      buildRocomPetListText(result),
+      () =>
         renderComponentIsHtmlToBuffer(RocomPetPackageCard, {
           data: result
-        })
-      )
-    )
-      return;
-
-    md.addText(buildRocomPetListText(result));
-    format.addMarkdown(md);
-    await message.send({ format });
+        }),
+      [
+        ...pages('/洛克精灵列表 ' + result.currentTab, result.currentPage, result.totalPages),
+        ...nav('精灵面板', '档案'),
+        ...['全部', '了不起', '异色', '炫彩'].filter(x => x !== result.currentTab).map(x => [x, '/洛克精灵列表 ' + x]),
+        ...choices(
+          '/洛克精灵列表 ' + result.currentTab + ' ' + result.currentPage,
+          result.pets.map((p, i) => [
+            String(i + 1) + ' ' + p.name,
+            '/洛克精灵面板 ' + (p.gid && /^[1-9]\d*$/.test(p.gid) ? 'GID' + p.gid : p.name) + ' 返回 ' + result.currentTab + ' ' + result.currentPage
+          ]),
+          5
+        )
+      ]
+    );
   } catch (error) {
     md.addText(`查询精灵列表失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    await message.send({ format });
+    await sendNotice(message, format, [
+      ['精灵帮助', '/洛克精灵帮助'],
+      ['首页', '/洛克帮助']
+    ]);
+  } finally {
+    finish();
   }
 };

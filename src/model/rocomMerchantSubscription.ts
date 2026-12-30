@@ -1,7 +1,7 @@
 import { sendDirect } from './direct';
 import { randomUUID } from 'node:crypto';
 import { DeliveryError } from './monitor';
-import { accepted } from './reply';
+import { accepted, validImage, definitelyRejected } from './reply';
 import { serialQueue, singleFlight } from './tasks';
 /*
  * 说明：后端 payload 字段大量为 unknown，字符串兜底链刻意使用 ||（空字符串同样视为缺失），
@@ -134,10 +134,11 @@ export function getAllMerchantSubscriptions(): Promise<Record<string, MerchantSu
 
 const enqueue = serialQueue();
 
-export function upsertMerchantSubscription(key: string, payload: Record<string, unknown>): Promise<MerchantSubscription> {
+export function upsertMerchantSubscription(key: string, payload: Record<string, unknown>, master = false): Promise<MerchantSubscription> {
   return enqueue(async () => {
     const all = await readAllSubscriptions();
 
+    if (!payload.updated_by || (all[key] && !master && all[key].updated_by !== payload.updated_by)) throw new Error('仅订阅人或机器人主人可以修改本群商人订阅');
     all[key] = normalizeSubscription(key, { ...payload, revision: randomUUID() });
     await writeAllSubscriptions(all);
 
@@ -241,18 +242,22 @@ export async function subscribeRocomMerchantResult(
 
   const mentionAll = parsed.mentionAll === null ? previous?.mention_all === true : parsed.mentionAll;
 
-  await upsertMerchantSubscription(key, {
-    ...previous,
-    platform: getEventValue(event, ['Platform']),
-    destination: getEventValue(event, ['SpaceId']),
-    group_id: scope.groupId,
-    bot_id: scope.botId,
-    mention_all: mentionAll,
-    mode,
-    items: selectedItems,
-    updated_by: scope.userId,
-    updated_at: new Date().toISOString()
-  });
+  await upsertMerchantSubscription(
+    key,
+    {
+      ...previous,
+      platform: getEventValue(event, ['Platform']),
+      destination: getEventValue(event, ['SpaceId']),
+      group_id: scope.groupId,
+      bot_id: scope.botId,
+      mention_all: mentionAll,
+      mode,
+      items: selectedItems,
+      updated_by: scope.userId,
+      updated_at: new Date().toISOString()
+    },
+    event.current.IsMaster === true
+  );
 
   const lines: string[] = [];
 
@@ -305,6 +310,7 @@ export function unsubscribeRocomMerchant(event: { current: Record<string, unknow
       return '本群当前没有远行商人订阅。';
     }
 
+    if (!scope.userId || (event.current.IsMaster !== true && all[key].updated_by !== scope.userId)) throw new Error('仅订阅人或机器人主人可以取消本群商人订阅');
     const { [key]: _removed, ...rest } = all;
 
     await writeAllSubscriptions(rest);
@@ -327,25 +333,30 @@ async function sendMerchantSubscriptionMessage(
     md.addNewline();
   }
 
-  md.addText(subscription.mode === 'all' ? `远行商人本轮上新：${matchedItems.join('、')}` : `远行商人本轮命中订阅商品：${matchedItems.join('、')}`);
-  md.addNewline();
-  md.addText(`轮次：第 ${roundInfo.current ?? '未开放'} / ${roundInfo.total} 轮`);
-  md.addNewline();
-  md.addText(`剩余：${roundInfo.countdown}`);
-  format.addMarkdown(md);
-
-  if (image) {
-    format.addImage(image);
+  if (!image) {
+    md.addText(subscription.mode === 'all' ? `远行商人本轮上新：${matchedItems.join('、')}` : `远行商人本轮命中订阅商品：${matchedItems.join('、')}`);
+    md.addNewline();
+    md.addText(`轮次：第 ${roundInfo.current ?? '未开放'} / ${roundInfo.total} 轮`);
+    md.addNewline();
+    md.addText(`剩余：${roundInfo.countdown}`);
   }
+  if (!image || subscription.mention_all) format.addMarkdown(md);
+  if (image) format.addImage(image);
 
   const send = () =>
     sendDirect(
       { bot: subscription.bot_id, platform: subscription.platform, destination: subscription.destination, private: false, target: subscription.group_id },
-      format
+      format,
+      [
+        ['今日商品', '/洛克今日远行商人'],
+        ['订阅详情', '/洛克商人订阅详情']
+      ]
     );
 
-  if (!accepted(await send().catch(() => false))) {
-    if (image) return sendMerchantSubscriptionMessage(subscription, matchedItems, roundInfo, null);
+  const receipt = await send().catch(() => undefined);
+
+  if (!accepted(receipt)) {
+    if (image && definitelyRejected(receipt)) return sendMerchantSubscriptionMessage(subscription, matchedItems, roundInfo, null);
     throw new Error('平台未确认商人提醒');
   }
 }
@@ -369,19 +380,18 @@ async function poll(): Promise<void> {
     return;
   }
 
-  let image: Buffer | null = null;
-
-  try {
-    const rendered = await renderComponentIsHtmlToBuffer(RocomMerchantRoundCard, { data: goods });
-
-    if (typeof rendered !== 'boolean') {
-      image = rendered;
-    }
-  } catch (error) {
-    logger.warn(`[rocom] 远行商人订阅图片渲染失败：${error instanceof Error ? error.message : error}`);
-  }
-
+  // 仅复用命中商品相同的卡片，避免向不同订阅者展示错误的命中列表。
   let rejected = 0;
+  const cache = new Map<string, Buffer | null>();
+  const render = async (label: string) => {
+    if (cache.has(label)) return cache.get(label) ?? null;
+    const image = await renderComponentIsHtmlToBuffer(RocomMerchantRoundCard, { data: goods, notice: label }).catch(() => false);
+    const value = validImage(image) ? image : null;
+
+    if (cache.size < 8) cache.set(label, value);
+
+    return value;
+  };
 
   for (const [key, subscription] of entries) {
     if (normalizeText(subscription.last_push_round) === roundInfo.roundId) {
@@ -404,6 +414,8 @@ async function poll(): Promise<void> {
     }
 
     try {
+      const image = await render(subscriptionMode === 'all' ? '本轮商品已更新' : '命中订阅 · ' + matchedItems.join('、'));
+
       if (!(await enqueue(async () => (await readAllSubscriptions())[key]?.revision === subscription.revision))) continue;
       await sendMerchantSubscriptionMessage(subscription, matchedItems, roundInfo, image);
       await enqueue(async () => {
@@ -422,6 +434,17 @@ async function poll(): Promise<void> {
   if (rejected) throw new DeliveryError(rejected, 0);
 }
 
+export async function merchantActions(event: { current: Record<string, unknown> }) {
+  const { botId, groupId, userId } = resolveMerchantScope(event);
+  const sub = (await getAllMerchantSubscriptions())[buildMerchantSubscriptionKey(botId, groupId)];
+
+  if (!userId || (sub && sub.updated_by !== userId && event.current.IsMaster !== true)) return [];
+  const keys = [['设置订阅', '/洛克订阅远行商人 ']];
+
+  if (sub) keys.push(['取消订阅', '/洛克取消订阅远行商人 ']);
+
+  return keys;
+}
 export async function merchantStatus(event: { current: Record<string, unknown> }) {
   const { botId, groupId } = resolveMerchantScope(event);
   const sub = (await getAllMerchantSubscriptions())[buildMerchantSubscriptionKey(botId, groupId)];

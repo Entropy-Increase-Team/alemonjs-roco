@@ -1,0 +1,58 @@
+import NoticeCard, { type SheetName } from '@src/img/views/NoticeCard';
+import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { Format } from 'alemonjs';
+import { reply, validImage } from './reply';
+
+export const nav = (...names: string[]) => names.map(name => [name, '/洛克' + name]);
+export function pages(prefix: string, page: number, total: number) {
+  const rows: string[][] = [];
+
+  if (page > 1) rows.push(['上一页', prefix + ' ' + (page - 1)]);
+  if (page < total) rows.push(['下一页', prefix + ' ' + (page + 1)]);
+
+  return rows;
+}
+export { sendNotice } from './reply';
+export const fill = (label: string, command: string) => [label, command.trimEnd() + ' '];
+export function renderSheet(title: SheetName, text: string, qr?: string) {
+  if (text.length > 3600 || text.split('\n').length > 85) return Promise.resolve(false);
+
+  return renderComponentIsHtmlToBuffer(NoticeCard, { title, text, qr });
+}
+export function sheet(message: Parameters<typeof reply>[0], title: SheetName, text: string, buttons: string[][]) {
+  return reply(message, text, () => renderSheet(title, text), buttons);
+}
+export async function pushCard(title: SheetName, text: string, mention = false) {
+  const image = await renderSheet(title, text).catch(() => false);
+  const format = Format.create();
+
+  if (mention) {
+    const md = Format.createMarkdown();
+
+    md.addMention();
+    md.addNewline();
+    format.addMarkdown(md);
+  }
+  if (validImage(image)) format.addImage(image);
+  else format.addText(text);
+
+  return format;
+}
+
+// 只切换选择按钮，业务页码和筛选条件不变。
+export function choiceGroup(raw: string) {
+  const input = raw.trim();
+  const suffix = input.match(/(?:^|\s)第(\d+)组$/);
+  const args = suffix ? input.slice(0, suffix.index).trim() : input;
+  const choices = (base: string, options: string[][], size = 6) => {
+    const count = Math.max(1, Math.ceil(options.length / size));
+    const index = Math.min(count, Math.max(1, Number(suffix?.[1] ?? 1)));
+    const rows = options.slice((index - 1) * size, index * size);
+
+    if (count > 1) rows.push(['换一组 ' + index + '/' + count, base.trimEnd() + ' 第' + ((index % count) + 1) + '组']);
+
+    return rows;
+  };
+
+  return { args, choices };
+}

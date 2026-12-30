@@ -1,3 +1,4 @@
+import { Playwright } from 'jsxp';
 import test, { after } from 'node:test';
 import { createTestApp } from 'alemonjs/testing';
 import { createAxiosInstance } from '../node_modules/@alemonjs/qq-bot/lib/sdk/instance.js';
@@ -11,7 +12,7 @@ for (const [scope, dispatch] of [
   ['群聊', GROUP_AT_MESSAGE_CREATE],
   ['私聊', C2C_MESSAGE_CREATE]
 ]) {
-  test('QQ 适配器' + scope + '图片按钮及拒发降级', async () => {
+  test('QQ 适配器' + scope + '图片按钮、明确拒绝降级及超时不补发', async () => {
     const requests = [];
     let denied = false;
     const post = async (target, body) => {
@@ -23,7 +24,7 @@ for (const [scope, dispatch] of [
           },
           { url: '/messages', method: 'POST', data: body }
         );
-      if (denied === 'media' && body.media) throw new Error('拒绝图片');
+      if (denied === 'media' && body.media) throw new Error('回执超时');
       return { id: 'local' };
     };
     const upload = async () => ({ file_info: 'local-image' });
@@ -47,14 +48,21 @@ for (const [scope, dispatch] of [
     assert.equal(requests.at(-1).msg_type, 7);
     assert.ok(!requests.at(-1).keyboard);
     denied = 'media';
-    assert.equal(await run(), true);
-    assert.ok(!requests.at(-1).keyboard);
-    assert.match(JSON.stringify(requests.at(-1)), /精灵资料/);
+    const before=requests.length;
+    assert.equal(await run(), false);
+    assert.equal(requests.length,before+1);
+    assert.ok(requests.at(-1).media);
   });
 }
 
-test('主动提醒保留订阅键，QQ 群和私聊按各自地址投递，失败只补发未确认会话', async () => {
+test('主动提醒保留订阅键，QQ 群和私聊按各自地址投递，失败只补发未确认会话', async t => {
+  const cards = [];
+  t.mock.method(Playwright.prototype, 'render', async html => {
+    cards.push(html);
+    return Buffer.from('news');
+  });
   const { reminderService, reminderScope } = await import('../lib/model/reminders.js');
+  app.actions.on('media.resource.capabilities', () => [{ code: 4000, message: 'unsupported' }]);
   const { deliveryAddress } = await import('../lib/model/direct.js');
   const base = { UserId: 'user', BotId: 'local', Platform: 'qq-bot' };
   const group = reminderScope({ ...base, name: 'message.create', ChannelId: 'room', SpaceId: 'GROUP:room' });
@@ -84,11 +92,16 @@ test('主动提醒保留订阅键，QQ 群和私聊按各自地址投递，失�
   );
   const calls = [];
   const send = async (id, body) => {
-    calls.push([id, body.content]);
+    assert.deepEqual(
+      body.keyboard.content.rows.flatMap(r => r.buttons.map(b => b.action.data)),
+      ['/洛克公告 ID2', '/洛克提醒列表']
+    );
+    calls.push([id, body.msg_type]);
     if (id === 'user' && calls.length === 2) throw Error('平台拒发');
     return { id: 'receipt' };
   };
-  const client = { groupOpenMessages: send, usersOpenMessages: send };
+  const upload = async () => ({ file_info: 'card' });
+  const client = { groupOpenMessages: send, usersOpenMessages: send, postRichMediaByUser: upload, postRichMediaByGroup: upload };
   app.actions.on('message.send.channel', ({ payload: p }) =>
     p.BotId === 'local' && p.ChannelId === 'GROUP:room' ? GROUP_AT_MESSAGE_CREATE(client, { ChannelId: p.ChannelId.slice(6) }, p.params.format) : []
   );
@@ -103,9 +116,10 @@ test('主动提醒保留订阅键，QQ 群和私聊按各自地址投递，失�
   assert.equal((await service.status()).pending, 1);
   await poll();
   assert.equal((await service.status()).pending, 0);
+  assert.ok(cards.length === 3 && cards.every(html => html.includes('公告 2') && html.includes('公告更新')));
   assert.deepEqual(calls, [
-    ['room', '公告 2'],
-    ['user', '公告 2'],
-    ['user', '公告 2']
+    ['room', 7],
+    ['user', 7],
+    ['user', 7]
   ]);
 });

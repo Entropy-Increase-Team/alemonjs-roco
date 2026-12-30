@@ -150,6 +150,7 @@ export function seasonReport(options: { config?: unknown; now: number; nest?: Ne
 
   return { title, note, rows, timeline, text };
 }
+export const archiveId = archive.season.split(' ')[0];
 export async function shinyReport(user: string, history = false) {
   const [config, catalog, activities] = await Promise.all([
     readRocomConfig(),

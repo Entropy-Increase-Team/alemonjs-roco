@@ -1,3 +1,4 @@
+import { nav, sendNotice } from '@src/model/bubbles';
 import {
   buildEggSubscriptionKey,
   getEggSubscriptionCron,
@@ -60,7 +61,7 @@ export default async () => {
         ].join('\n')
       );
       format.addMarkdown(md);
-      void message.send({ format });
+      await sendNotice(message, format, nav('我的家园订阅', '家园'));
 
       return;
     }
@@ -100,21 +101,25 @@ export default async () => {
     const targetId = isGroup ? groupId : userId;
     const key = buildEggSubscriptionKey(botId, targetId, targetType, targetUid);
 
-    await upsertEggSubscription(key, {
-      platform: getEventValue(event, ['Platform']),
-      destination: getEventValue(event, [isGroup ? 'SpaceId' : 'OpenId']),
-      target_type: targetType,
-      bot_id: botId,
-      group_id: isGroup ? groupId : '',
-      user_id: isGroup ? '' : userId,
-      target_uid: targetUid,
-      mention_all: mentionAll,
-      last_egg_count: 0,
-      last_pushed_egg_count: 0,
-      last_push_time: '',
-      last_check_time: '',
-      updated_by: userId
-    });
+    await upsertEggSubscription(
+      key,
+      {
+        platform: getEventValue(event, ['Platform']),
+        destination: getEventValue(event, [isGroup ? 'SpaceId' : 'OpenId']),
+        target_type: targetType,
+        bot_id: botId,
+        group_id: isGroup ? groupId : '',
+        user_id: isGroup ? '' : userId,
+        target_uid: targetUid,
+        mention_all: mentionAll,
+        last_egg_count: 0,
+        last_pushed_egg_count: 0,
+        last_push_time: '',
+        last_check_time: '',
+        updated_by: userId
+      },
+      event.current.IsMaster === true
+    );
 
     const cron = await getEggSubscriptionCron().catch(() => '');
     const scopeLabel = isGroup ? '本群' : '私聊';
@@ -130,10 +135,10 @@ export default async () => {
 
     md.addText(lines.join('\n'));
     format.addMarkdown(md);
-    void message.send({ format });
+    await sendNotice(message, format, [...nav('我的家园订阅'), ['家园', '/洛克家园 ' + targetUid], ['收蛋状态', '/洛克家园状态 ' + targetUid]]);
   } catch (error) {
     md.addText(`订阅家园蛋状态失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    void message.send({ format });
+    await sendNotice(message, format, nav('我的家园订阅', '家园'));
   }
 };

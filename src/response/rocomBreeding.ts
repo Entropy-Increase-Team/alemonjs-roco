@@ -1,3 +1,4 @@
+import { nav, sendNotice } from '@src/model/bubbles';
 import { reply } from '@src/model/reply';
 import RocomBreedingPairCard from '@src/img/views/RocomBreedingPairCard';
 import RocomBreedingWantCard from '@src/img/views/RocomBreedingWantCard';
@@ -17,10 +18,24 @@ export default async () => {
 
     if (result.mode === 'pair') {
       if (
-        await reply(message, undefined, () =>
-          renderComponentIsHtmlToBuffer(RocomBreedingPairCard, {
-            data: result.data
-          })
+        await reply(
+          message,
+          result.text,
+          () =>
+            renderComponentIsHtmlToBuffer(RocomBreedingPairCard, {
+              data: result.data
+            }),
+          [
+            ...rawArgs
+              .split(/\s+/)
+              .slice(0, 2)
+              .flatMap((name, i) => [
+                ['查蛋 ' + (i + 1), '/洛克查蛋 ' + name],
+                ['图鉴 ' + (i + 1), '/洛克图鉴 ' + name]
+              ]),
+            ...nav('精灵帮助'),
+            ['发布换蛋帖', '/洛克发布换蛋帖 ']
+          ]
         )
       )
         return;
@@ -30,10 +45,24 @@ export default async () => {
       const data = result.data;
 
       if (
-        await reply(message, undefined, () =>
-          renderComponentIsHtmlToBuffer(RocomBreedingWantCard, {
-            data
-          })
+        await reply(
+          message,
+          result.text,
+          () =>
+            renderComponentIsHtmlToBuffer(RocomBreedingWantCard, {
+              data
+            }),
+          [
+            ...rawArgs
+              .split(/\s+/)
+              .slice(0, 2)
+              .flatMap((name, i) => [
+                ['查蛋 ' + (i + 1), '/洛克查蛋 ' + name],
+                ['图鉴 ' + (i + 1), '/洛克图鉴 ' + name]
+              ]),
+            ...nav('精灵帮助'),
+            ['发布换蛋帖', '/洛克发布换蛋帖 ']
+          ]
         )
       )
         return;
@@ -45,5 +74,5 @@ export default async () => {
   }
 
   format.addMarkdown(md);
-  await message.send({ format });
+  await sendNotice(message, format, nav('精灵帮助'));
 };

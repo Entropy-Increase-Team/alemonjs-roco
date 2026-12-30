@@ -1,3 +1,4 @@
+import { nav, sendNotice } from '@src/model/bubbles';
 import {
   formatLoginType,
   getBindingName,
@@ -40,8 +41,9 @@ export default async () => {
     const refreshed = await syncWeGameBindings(context);
     const current = pickActiveBinding(refreshed);
 
-    void message.send({
-      format: buildTextFormat(
+    await sendNotice(
+      message,
+      buildTextFormat(
         [
           `已切换默认账号为：${current ? getBindingName(current) : getBindingName(target)}`,
           `登录方式：${formatLoginType(current?.loginType ?? target.loginType)}`,
@@ -50,11 +52,10 @@ export default async () => {
         ]
           .filter(Boolean)
           .join('\n')
-      )
-    });
+      ),
+      nav('账号帮助', '账号列表')
+    );
   } catch (error) {
-    void message.send({
-      format: buildTextFormat(error instanceof Error ? error.message : 'WeGame 账号操作失败')
-    });
+    await sendNotice(message, buildTextFormat(error instanceof Error ? error.message : 'WeGame 账号操作失败'), nav('账号帮助', '账号列表'));
   }
 };

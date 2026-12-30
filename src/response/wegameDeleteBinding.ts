@@ -1,3 +1,5 @@
+import { confirmAction } from '@src/model/confirm';
+import { nav, sendNotice } from '@src/model/bubbles';
 import {
   deleteWeGameBinding,
   formatLoginType,
@@ -32,23 +34,35 @@ export default async () => {
       throw new Error('未找到对应账号，请先发送 #wg账号列表 查看序号');
     }
 
+    if (
+      !(await confirmAction(
+        message,
+        event.current,
+        '/wg删除账号 ' + index,
+        '将删除第 ' + index + ' 个账号绑定。',
+        String(target.id),
+        String(route.param('confirm') ?? ''),
+        '/wg账号列表'
+      ))
+    )
+      return;
     await deleteWeGameBinding(context.userIdentifier, target.id);
     const refreshed = await syncWeGameBindings(context);
     const current = pickActiveBinding(refreshed);
 
-    void message.send({
-      format: buildTextFormat(
+    await sendNotice(
+      message,
+      buildTextFormat(
         [
           `已删除账号：${getBindingName(target)}`,
           `登录方式：${formatLoginType(target.loginType)}`,
           `剩余绑定数量：${refreshed.length}`,
           current ? `当前默认账号：${getBindingName(current)}` : '当前已没有可用绑定账号。'
         ].join('\n')
-      )
-    });
+      ),
+      nav('账号帮助', '账号列表')
+    );
   } catch (error) {
-    void message.send({
-      format: buildTextFormat(error instanceof Error ? error.message : 'WeGame 账号操作失败')
-    });
+    await sendNotice(message, buildTextFormat(error instanceof Error ? error.message : 'WeGame 账号操作失败'), nav('账号帮助', '账号列表'));
   }
 };

@@ -1,3 +1,6 @@
+import { sendNotice } from '@src/model/reply';
+import { waiting } from '@src/model/reply';
+import { nav } from '@src/model/bubbles';
 import { reply } from '@src/model/reply';
 import RocomEggSizeCard from '@src/img/views/RocomEggSizeCard';
 import { buildRocomSizeCardData, buildRocomSizeText, getRocomSizeQuery } from '@src/model/rocomExtraQuery';
@@ -7,33 +10,35 @@ import { renderComponentIsHtmlToBuffer } from 'jsxp';
 export default async () => {
   const [route] = useRoute();
   const [message] = useMessage();
-  const statusFormat = Format.create();
-  const statusMarkdown = Format.createMarkdown();
   const format = Format.create();
   const md = Format.createMarkdown();
   const rawArgs = route.rawArgs.join(' ').trim();
 
-  try {
-    statusMarkdown.addText('正在查询精灵尺寸，请稍后...');
-    statusFormat.addMarkdown(statusMarkdown);
-    void message.send({ format: statusFormat });
+  const finish = waiting(message, '正在查询精灵尺寸…');
 
+  try {
     const result = await getRocomSizeQuery(rawArgs);
 
-    if (
-      await reply(message, undefined, () =>
+    await reply(
+      message,
+      buildRocomSizeText(result),
+      () =>
         renderComponentIsHtmlToBuffer(RocomEggSizeCard, {
           data: buildRocomSizeCardData(result)
-        })
-      )
-    )
-      return;
+        }),
+      [...nav('精灵帮助', '换蛋广场'), ['重新查询', '/洛克尺寸查询 ']]
+    );
 
-    md.addText(buildRocomSizeText(result));
+    return;
   } catch (error) {
     md.addText(error instanceof Error ? error.message : '工具查询失败');
+  } finally {
+    finish();
   }
 
   format.addMarkdown(md);
-  await message.send({ format });
+  await sendNotice(message, format, [
+    ['精灵帮助', '/洛克精灵帮助'],
+    ['首页', '/洛克帮助']
+  ]);
 };

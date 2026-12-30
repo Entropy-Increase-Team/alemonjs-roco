@@ -4,6 +4,7 @@ import { readRocomConfig } from '@src/model/wegameResource';
 
 type LocalPet = Record<string, unknown>;
 type PetListItem = {
+  gid?: string;
   name: string;
   level: string;
   types: string;
@@ -241,6 +242,7 @@ export function buildPetListItem(pet: Record<string, unknown>, index: number, pa
 
   return {
     name,
+    gid: String(pet.pet_gid ?? pet.gid ?? ''),
     level: normalizeText(pet.pet_level ?? pet.level) || '--',
     types,
     rarity: getPetRarityLabel(petSubset),

@@ -1,3 +1,5 @@
+import { nav, sendNotice } from '@src/model/bubbles';
+import { waiting } from '@src/model/reply';
 import { bindRocomUid, parseBindUidArgs } from '@src/model/rocomBind';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage, useRoute } from 'alemonjs';
@@ -8,27 +10,25 @@ export default async () => {
   });
   const [message] = useMessage();
   const [route] = useRoute();
-  const statusFormat = Format.create();
-  const statusMarkdown = Format.createMarkdown();
   const format = Format.create();
   const md = Format.createMarkdown();
 
+  const finish = waiting(message, '正在处理，请稍候…');
+
   try {
     const uid = parseBindUidArgs(String(route.rawArgs ?? ''));
-
-    statusMarkdown.addText(`正在绑定 UID：${uid}...`);
-    statusFormat.addMarkdown(statusMarkdown);
-    void message.send({ format: statusFormat });
 
     const context = getWeGameUserContext(event);
     const text = await bindRocomUid(context, uid);
 
     md.addText(text);
     format.addMarkdown(md);
-    void message.send({ format });
+    await sendNotice(message, format, nav('档案', '账号列表'));
   } catch (error) {
     md.addText(`绑定 UID 失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    void message.send({ format });
+    await sendNotice(message, format, nav('档案', '账号列表'));
+  } finally {
+    finish();
   }
 };

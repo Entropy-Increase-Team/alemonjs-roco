@@ -10,7 +10,7 @@ import { serialQueue, singleFlight } from './tasks';
 import { storeKeys } from '@src/constants/storeKeys';
 import { requestWeGame } from '@src/model/wegameAccount';
 import { readRuntimeStore, writeRuntimeStore } from '@src/model/runtimeStore';
-import { Format } from 'alemonjs';
+import { pushCard } from './bubbles';
 
 export const TARGET_GROUP = 'group';
 export const TARGET_PRIVATE = 'private';
@@ -131,10 +131,13 @@ async function writeAllSubscriptions(payload: Record<string, EggSubscription>): 
 
 const enqueue = serialQueue();
 
-export function upsertEggSubscription(key: string, payload: Record<string, unknown>): Promise<EggSubscription> {
+export function upsertEggSubscription(key: string, payload: Record<string, unknown>, master = false): Promise<EggSubscription> {
   return enqueue(async () => {
     const all = await readAllSubscriptions();
 
+    const user = normalizeText(payload.updated_by);
+
+    if (!user || (all[key] && !canManageHome(all[key], user, master))) throw new Error('仅订阅人或机器人主人可以修改这项订阅');
     all[key] = normalizeSubscription(key, { ...(all[key] ?? {}), ...payload, revision: randomUUID(), updated_at: new Date().toISOString() });
     await writeAllSubscriptions(all);
 
@@ -142,19 +145,23 @@ export function upsertEggSubscription(key: string, payload: Record<string, unkno
   });
 }
 
-export function deleteEggSubscription(key: string): Promise<boolean> {
+export function canManageHome(sub: EggSubscription, user: string, master: boolean) {
+  return Boolean(user) && (master || (sub.updated_by || sub.user_id) === user);
+}
+export function deleteHomeSelection(rows: EggSubscription[], user: string, master: boolean) {
   return enqueue(async () => {
     const all = await readAllSubscriptions();
 
-    if (!all[key]) {
-      return false;
+    for (const row of rows) {
+      const current = all[row.key];
+
+      if (current?.revision !== row.revision) throw new Error('订阅已有变化，请重新查看。');
+      if (!canManageHome(current, user, master)) throw new Error('仅订阅人或机器人主人可以取消这项订阅');
     }
+    for (const row of rows) Reflect.deleteProperty(all, row.key);
+    if (rows.length) await writeAllSubscriptions(all);
 
-    const { [key]: _removed, ...rest } = all;
-
-    await writeAllSubscriptions(rest);
-
-    return true;
+    return rows.length;
   });
 }
 
@@ -379,17 +386,9 @@ export async function queryRocomEggStatus(uid: string, userIdentifier = '', opti
 }
 
 async function sendSubscriptionMessage(subscription: EggSubscription, lines: string[]): Promise<void> {
-  const format = Format.create();
-  const md = Format.createMarkdown();
+  const format = await pushCard('收蛋提醒', lines.join('\n'), Boolean(subscription.mention_all && subscription.target_type !== TARGET_PRIVATE));
 
-  if (subscription.mention_all && subscription.target_type !== TARGET_PRIVATE) {
-    md.addMention();
-    md.addNewline();
-  }
-
-  md.addText(lines.join('\n'));
-  format.addMarkdown(md);
-
+  if (!(await enqueue(async () => (await readAllSubscriptions())[subscription.key]?.revision === subscription.revision))) return;
   const isPrivate = subscription.target_type === TARGET_PRIVATE;
   const result = await sendDirect(
     {
@@ -399,7 +398,11 @@ async function sendSubscriptionMessage(subscription: EggSubscription, lines: str
       private: isPrivate,
       target: isPrivate ? subscription.user_id : subscription.group_id
     },
-    format
+    format,
+    [
+      ['收蛋状态', '/洛克家园状态 ' + subscription.target_uid],
+      ['家园订阅', '/洛克我的家园订阅']
+    ]
   );
 
   if (!accepted(result)) throw new Error('平台未确认家园提醒');

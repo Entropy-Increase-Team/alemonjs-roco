@@ -1,6 +1,6 @@
 import { sendDirect } from './direct';
 import { randomUUID } from 'node:crypto';
-import { Format } from 'alemonjs';
+import { pushCard } from './bubbles';
 import { fetchAnnouncements, originalArticle, CATEGORY_TAG_MAP } from '@src/data/announcement';
 import { buildDataStoreKey } from '@src/constants/storeKeys';
 import { getRocomHome, buildRocomHomeCardData, pickHomePayload } from './rocomExtraQuery';
@@ -86,11 +86,19 @@ export function homeNotices(payload: Record<string, unknown>, uid: string, topic
 
   return [...new Map(events.map(e => [e.id, e])).values()];
 }
-async function deliver(sub: Sub, text: string) {
-  const format = Format.create();
+async function deliver(sub: Sub, text: string, active: () => Promise<boolean> = () => Promise.resolve(true)) {
+  const format = await pushCard(sub.topic === '公告' ? '公告更新' : sub.topic === '菜园' ? '菜园提醒' : '灵感提醒', text);
+  const buttons =
+    sub.topic === '公告'
+      ? [['查看公告', '/洛克公告 ID' + sub.pending[0].id]]
+      : [
+          ['查看家园', '/洛克家园 ' + sub.uid],
+          ['家园精灵', '/洛克家园精灵 ' + sub.uid]
+        ];
 
-  format.addText(text);
-  const result = await sendDirect(sub, format);
+  buttons.push(['提醒列表', '/洛克提醒列表']);
+  if (!(await active())) return true;
+  const result = await sendDirect(sub, format, buttons);
 
   return accepted(result);
 }
@@ -134,8 +142,24 @@ export function reminderService(repo: Repo, send = deliver, news = catchUp, fetc
       return '已订阅' + input + (topic === '公告' ? '，仅推送新公告' : '，每 5 分钟检查一次');
     });
   };
+  const subscriptions = async (scope: Scope) => Object.values(await repo.load()).filter(s => JSON.stringify(channel(s)) === JSON.stringify(channel(scope)));
+  const menu = async (scope: Scope, master: boolean) => {
+    const rows = await subscriptions(scope);
+    const keys: string[][] = [];
+
+    for (const topic of ['公告', '菜园', '灵感']) {
+      const matches = rows.filter(s => s.topic === topic);
+
+      if (topic !== '公告' || !matches.length) keys.push(['订阅' + topic, '/洛克订阅' + topic + ' ']);
+      for (const row of matches.filter(s => master || s.user === scope.user).slice(0, 5)) {
+        keys.push(['取消' + topic + (row.uid ? ' ' + row.uid : ''), ('/洛克取消订阅' + topic + ' ' + row.uid).trimEnd() + ' ']);
+      }
+    }
+
+    return keys;
+  };
   const list = async (scope: Scope) => {
-    const rows = Object.values(await repo.load()).filter(s => JSON.stringify(channel(s)) === JSON.stringify(channel(scope)));
+    const rows = await subscriptions(scope);
 
     return rows.length
       ? rows
@@ -195,7 +219,7 @@ export function reminderService(repo: Repo, send = deliver, news = catchUp, fetc
 
           // 前面会话的发送可能耗时，不能沿用轮询开始时的订阅版本。
           if (!(await queue(async () => (await repo.load())[id]?.version === sub.version))) break;
-          if (!(await send(sub, text))) throw new Error(failure);
+          if (!(await send(sub, text, () => queue(async () => (await repo.load())[id]?.version === sub.version)))) throw new Error(failure);
           const patch = isNews ? { cursor: first.id, pending: sub.pending.slice(1) } : { seen: [...sub.seen, ...sub.pending.map(e => e.id)], pending: [] };
 
           if (!(await update(patch))) break;
@@ -212,6 +236,6 @@ export function reminderService(repo: Repo, send = deliver, news = catchUp, fetc
     return { total: entries.length, pending: entries.reduce((n, s) => n + s.pending.length, 0), failed: entries.filter(s => s.failure === '读取失败').length };
   };
 
-  return { list, set, poll, status };
+  return { list, menu, set, poll, status };
 }
 export const reminders = reminderService(storage);

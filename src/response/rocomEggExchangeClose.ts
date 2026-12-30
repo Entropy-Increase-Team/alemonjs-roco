@@ -1,3 +1,5 @@
+import { nav, sendNotice } from '@src/model/bubbles';
+import { waiting } from '@src/model/reply';
 import { closeEggExchange } from '@src/model/rocomEggExchange';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage, useRoute } from 'alemonjs';
@@ -8,10 +10,10 @@ export default async () => {
   });
   const [message] = useMessage();
   const [route] = useRoute();
-  const statusFormat = Format.create();
-  const statusMarkdown = Format.createMarkdown();
   const format = Format.create();
   const md = Format.createMarkdown();
+
+  const finish = waiting(message, '正在处理，请稍候…');
 
   try {
     const postId = String(route.rawArgs ?? '').trim();
@@ -20,20 +22,18 @@ export default async () => {
       throw new Error('格式：+关闭换蛋帖 <帖子ID>');
     }
 
-    statusMarkdown.addText(`正在关闭换蛋帖 ${postId}...`);
-    statusFormat.addMarkdown(statusMarkdown);
-    void message.send({ format: statusFormat });
-
     const context = getWeGameUserContext(event);
 
     await closeEggExchange(postId, context.userIdentifier);
 
     md.addText(`✅ 换蛋帖 ${postId} 已关闭。`);
     format.addMarkdown(md);
-    void message.send({ format });
+    await sendNotice(message, format, nav('我的换蛋帖', '换蛋广场'));
   } catch (error) {
     md.addText(`关闭换蛋帖失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    void message.send({ format });
+    await sendNotice(message, format, nav('我的换蛋帖', '换蛋广场'));
+  } finally {
+    finish();
   }
 };

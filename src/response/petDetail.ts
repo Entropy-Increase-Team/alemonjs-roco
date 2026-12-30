@@ -1,3 +1,4 @@
+import { sheet, nav, fill } from '@src/model/bubbles';
 import { reply } from '@src/model/reply';
 import { withArtwork } from '@src/model/materials';
 import { petCandidates } from '@src/data/index';
@@ -25,7 +26,10 @@ export default async (event: EventsEnum) => {
     const pages = Math.ceil(matches.length / 10);
 
     if (!pages || page < 1 || page > pages) {
-      await reply(message, pages ? '候选共 ' + pages + ' 页' : '未找到精灵，请检查名称。例如 /洛克图鉴 迪莫');
+      await sheet(message, '暂无结果', pages ? '候选共 ' + pages + ' 页' : '未找到精灵，请检查名称。例如 /洛克图鉴 迪莫', [
+        fill('重新查询', '/洛克图鉴'),
+        ...nav('图鉴帮助', '宠物')
+      ]);
 
       return;
     }
@@ -34,9 +38,12 @@ export default async (event: EventsEnum) => {
 
     if (page > 1) buttons.push(['上一页', prefix + (page - 1) + '页']);
     if (page < pages) buttons.push(['下一页', prefix + (page + 1) + '页']);
-    const rows = matches.slice((page - 1) * 10, page * 10).map(p => p.name + ' #' + (p.sourceId ?? p.id));
+    const choices = matches.slice((page - 1) * 10, page * 10);
 
-    await reply(message, ['图鉴候选 ' + page + '/' + pages + ' 页 · 发送 /洛克图鉴 编号', ...rows].join('\n'), undefined, buttons);
+    for (const pet of choices) buttons.push([pet.name, '/洛克图鉴 ' + (pet.sourceId ?? pet.name)]);
+    const rows = choices.map(p => p.name + ' #' + (p.sourceId ?? p.id));
+
+    await sheet(message, '图鉴候选', ['图鉴候选 ' + page + '/' + pages + ' 页 · 发送 /洛克图鉴 编号', ...rows].join('\n'), buttons);
 
     return;
   }
@@ -61,7 +68,7 @@ export default async (event: EventsEnum) => {
   ]
     .filter(Boolean)
     .join('\n');
-  const buttons = [...(pet.sourceId ? [['查蛋', '/洛克查蛋 ' + pet.sourceId]] : []), ...pet.skills.slice(0, 2).map(s => [s.name, '/洛克技能 ' + s.name])];
+  const buttons = [...(pet.sourceId ? [['查蛋', '/洛克查蛋 ' + pet.sourceId]] : []), ...pet.skills.map(s => [s.name, '/洛克技能 ' + s.name])];
 
   if (page > 1) buttons.push(['上一页', cmd + (page - 1) + '页']);
   if (page < pages) buttons.push(['下一页', cmd + (page + 1) + '页']);

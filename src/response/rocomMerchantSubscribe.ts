@@ -1,3 +1,4 @@
+import { nav, sendNotice } from '@src/model/bubbles';
 import { subscribeRocomMerchant } from '@src/model/rocomMerchantSubscription';
 import { Format, useEvent, useMessage, useRoute } from 'alemonjs';
 
@@ -18,5 +19,5 @@ export default async () => {
   }
 
   format.addMarkdown(md);
-  void message.send({ format });
+  await sendNotice(message, format, nav('商人订阅详情', '今日远行商人'));
 };

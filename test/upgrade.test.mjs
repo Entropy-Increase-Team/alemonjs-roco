@@ -36,7 +36,9 @@ test('群聊和私聊渲染失败、图片拒发回退文字', async t => {
     for (const channel of ['groupMessage', 'privateMessage']) {
       for (fail of [true, false]) {
         let count = 0;
-        app.actions.on('message.send', () => [{ code: ++count === 1 && !fail ? 4000 : 2000, message: 'mock', data: { id: 'ok' } }]);
+        app.actions.on('message.send', () => [
+          { code: ++count === 1 && !fail ? 4000 : 2000, message: 'mock', media: { rejectedBeforeDelivery: true }, data: { id: 'ok' } }
+        ]);
         const id = channel + fail;
         const result = await app.dispatch(app.events[channel]({ text: '/圣光迪莫图鉴', userId: id, messageId: id }));
         assert.equal(count, fail ? 1 : 2);
@@ -155,4 +157,62 @@ test('查蛋编号精确命中，模糊候选可以翻过前二十条', async ()
   assert.ok(third.total > 20);
   assert.ok(third.candidates.every(p => !first.candidates.includes(p)));
   await assert.rejects(getRocomEggQuery('龙 第999页'), /超出/);
+});
+
+test('回执不明确时不补发，明确未投递时允许降级', async () => {
+  for (const outcome of [undefined, [], false, [{ code: 4000 }], new Error('timeout'), [{ code: 4000, media: { stage: 'upload' } }]]) {
+    let count = 0;
+    const ok = await reply(
+      {
+        send: async () => {
+          if (++count > 1) return true;
+          if (outcome instanceof Error) throw outcome;
+          return outcome;
+        }
+      },
+      'text',
+      async () => Buffer.from('image')
+    );
+    const rejected = outcome?.[0]?.media?.stage === 'upload';
+    assert.equal(count, rejected ? 2 : 1);
+    assert.equal(ok, rejected);
+  }
+});
+test('确认仅限原会话、用户和目标，一次性，60秒失效', async t => {
+  const { confirmAction } = await import('../lib/model/confirm.js');
+  const actor = { Platform: 'qq', UserId: 'A', BotId: 'bot', GroupId: 'g' };
+  let payload;
+  const ask = (user, token = '', target = 'a') =>
+    confirmAction(
+      {
+        send: async ({ format }) => {
+          payload = JSON.stringify(format.value);
+          return true;
+        }
+      },
+      user,
+      '/操作',
+      '确认操作',
+      target,
+      token,
+      '/帮助'
+    );
+  t.mock.timers.enable({ apis: ['Date'], now: 1000 });
+  assert.equal(await ask(actor), false);
+  const code = payload.match(/确认[a-f0-9]{8}/)[0];
+  for (const key of ['GroupId', 'UserId', 'BotId', 'Platform']) await assert.rejects(ask({ ...actor, [key]: 'other' }, code));
+  await assert.rejects(ask(actor, code, 'b'));
+  assert.equal(await ask(actor, code), true);
+  await assert.rejects(ask(actor, code));
+  await ask(actor);
+  t.mock.timers.tick(60000);
+  await assert.rejects(ask(actor, payload.match(/确认[a-f0-9]{8}/)[0]));
+});
+test('同一用户不能同时发起两次聊天登录', async () => {
+  const { beginLogin } = await import('../lib/response/wegameResponseShared.js');
+  const release = beginLogin('one');
+  assert.equal(beginLogin('one'), undefined);
+  beginLogin('two')();
+  release();
+  beginLogin('one')();
 });

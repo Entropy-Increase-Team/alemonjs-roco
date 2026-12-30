@@ -1,3 +1,5 @@
+import { nav, sendNotice } from '@src/model/bubbles';
+import { waiting } from '@src/model/reply';
 import { createEggExchangeSubscription, parseSubscribeFilters } from '@src/model/rocomEggExchange';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage, useRoute } from 'alemonjs';
@@ -8,10 +10,10 @@ export default async () => {
   });
   const [message] = useMessage();
   const [route] = useRoute();
-  const statusFormat = Format.create();
-  const statusMarkdown = Format.createMarkdown();
   const format = Format.create();
   const md = Format.createMarkdown();
+
+  const finish = waiting(message, '正在处理，请稍候…');
 
   try {
     const filters = parseSubscribeFilters(route.rawArgs.join(' '));
@@ -19,10 +21,6 @@ export default async () => {
     if (Object.keys(filters).length === 0) {
       throw new Error('格式：+订阅换蛋 想要:上岸蛙 补充:固执\n支持的筛选键：想要、我有、补充、学号、搜索');
     }
-
-    statusMarkdown.addText('正在创建换蛋订阅...');
-    statusFormat.addMarkdown(statusMarkdown);
-    void message.send({ format: statusFormat });
 
     const context = getWeGameUserContext(event);
     const data = await createEggExchangeSubscription(filters, context.userIdentifier);
@@ -42,10 +40,12 @@ export default async () => {
 
     md.addText(lines.join('\n'));
     format.addMarkdown(md);
-    void message.send({ format });
+    await sendNotice(message, format, nav('我的换蛋订阅', '换蛋广场'));
   } catch (error) {
     md.addText(`订阅换蛋失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    void message.send({ format });
+    await sendNotice(message, format, nav('我的换蛋订阅', '换蛋广场'));
+  } finally {
+    finish();
   }
 };

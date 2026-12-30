@@ -98,7 +98,10 @@ function buildRocomPrefixPattern(): string {
 }
 
 function extractUidArgument(text: string): string {
+  if (/^\d+$/u.test(text.trim())) return text.trim();
   const matched = text.match(new RegExp(`^(?:${buildRocomPrefixPattern()})\\s*(?:uid|UID)(?:\\s*(\\d+))?$`, 'u'));
+
+  if (text.trim() && !matched) throw new Error('UID 必须为纯数字');
 
   return normalizeText(matched?.[1]);
 }

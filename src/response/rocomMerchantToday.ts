@@ -1,4 +1,6 @@
-import { reply } from '@src/model/reply';
+import { sendNotice } from '@src/model/reply';
+import { nav } from '@src/model/bubbles';
+import { waiting, reply } from '@src/model/reply';
 import RocomMerchantTodayCard from '@src/img/views/RocomMerchantTodayCard';
 import { buildRocomMerchantTodayCardData, fetchRocomMerchantMergedInfo } from '@src/model/rocomMerchantRealtime';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
@@ -10,42 +12,34 @@ export default async () => {
     selects: ['private.message.create', 'message.create', 'interaction.create', 'private.interaction.create']
   });
   const [message] = useMessage();
-  const statusFormat = Format.create();
-  const statusMarkdown = Format.createMarkdown();
   const format = Format.create();
   const md = Format.createMarkdown();
 
-  try {
-    statusMarkdown.addText('正在查询今日远行商人信息...');
-    statusFormat.addMarkdown(statusMarkdown);
-    void message.send({ format: statusFormat });
+  const finish = waiting(message, '正在查询，请稍候…');
 
+  try {
     const context = getWeGameUserContext(event);
     const payload = await fetchRocomMerchantMergedInfo(context.userIdentifier);
 
-    if (
-      await reply(
-        message,
-        undefined,
-        () =>
-          renderComponentIsHtmlToBuffer(RocomMerchantTodayCard, {
-            data: buildRocomMerchantTodayCardData(payload)
-          }),
-        [['订阅详情', '/洛克商人订阅详情']]
-      )
-    )
-      return;
-
-    md.addText(
+    await reply(
+      message,
       buildRocomMerchantTodayCardData(payload)
         .rows.map(r => r.label + ' ' + r.items.map(g => g.goodsName + ' ' + g.price).join('、'))
-        .join('\n')
+        .join('\n'),
+      () =>
+        renderComponentIsHtmlToBuffer(RocomMerchantTodayCard, {
+          data: buildRocomMerchantTodayCardData(payload)
+        }),
+      [...nav('商人订阅详情', '商人历史', '商人商品'), ['刷新', '/洛克今日远行商人'], ['订阅商品', '/洛克订阅远行商人 ']]
     );
-    format.addMarkdown(md);
-    await message.send({ format });
   } catch (error) {
     md.addText(`今日远行商人信息查询失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    await message.send({ format });
+    await sendNotice(message, format, [
+      ['查询帮助', '/洛克查询帮助'],
+      ['首页', '/洛克帮助']
+    ]);
+  } finally {
+    finish();
   }
 };

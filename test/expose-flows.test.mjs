@@ -1,3 +1,5 @@
+import router from '../lib/router.js';
+import { Playwright } from 'jsxp';
 import {recordRealtimePrices, merchantHistory, merchantHistoryPage, lookupLoggedPrice} from '../lib/model/rocomMerchantRealtime.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -113,6 +115,8 @@ test('real Expose business flows with isolated backend and persistence', async t
       bindings.set(user, [{ id: `login-${user}`, frameworkToken: `SECRET-${user}`, nickname: user, isPrimary: true }]);
       return send({ frameworkToken: `SECRET-${user}`, role: { id: '123', name: user } });
     }
+    if (url.pathname.endsWith('/home/eggs')) return send({home_info:{home_pets:[]},rows:[]});
+    if (url.pathname.endsWith('/player/search')) return send({rows:[{label:'角色名',value:'小洛克'}]});
     if (url.pathname.endsWith('/merchant/info') && url.searchParams.has('shop_id')) {
       return send({ shop: { shop_id: '3009', name: '魔法商店' }, goods: [{ goods_id: 7, price: { real: { amount: 50 } } }], goods_mapping: [{ goods_id: 7, goods_name: '魔法石' }] });
     }
@@ -154,7 +158,7 @@ test('real Expose business flows with isolated backend and persistence', async t
   await once(server, 'listening');
   const app = createTestApp({
     config: {
-      master_id: ['local-admin'],
+      master_id: ['local-admin','asset-admin'],
       'alemonjs-roco': {
         expose: { allowed_callers: ['caller'] },
         wegame: {
@@ -184,7 +188,7 @@ test('real Expose business flows with isolated backend and persistence', async t
     return result.data;
   };
   try {
-    await app.mount({ expose: rocoExpose }, {}, 'alemonjs-roco');
+    await app.mount({ expose: rocoExpose, responseRouter: router }, {}, 'alemonjs-roco');
     await t.test('主人诊断只公开配置存在性与拒绝状态，不泄露凭据和响应正文', async () => {
       const denied = await call('get_glass_ranking', {}, {user:'denied'});
       assert.equal(denied.ok,false);
@@ -428,6 +432,8 @@ test('real Expose business flows with isolated backend and persistence', async t
       const stored = JSON.parse(await readFile('.data/runtime-store/rocom-merchant-subscriptions.json', 'utf8'));
       assert.deepEqual(stored['bot-a:g1'].items, ['国王球']);
       success(await call('subscribe_merchant', { items: ['1'] }, { group: 'g2' }));
+      assert.equal((await call('unsubscribe_merchant',{}, {group:'g1',user:'someone-else'})).ok,false);
+      assert.equal((await call('subscribe_merchant',{items:['1']}, {group:'g1',user:'someone-else'})).ok,false);
       success(await call('unsubscribe_merchant', {}, { group: 'g1' }));
       const remaining = JSON.parse(await readFile('.data/runtime-store/rocom-merchant-subscriptions.json', 'utf8'));
       assert.equal(remaining['bot-a:g1'], undefined);
@@ -452,12 +458,64 @@ test('real Expose business flows with isolated backend and persistence', async t
       for (const options of [{ group: 'g1' }, { group: 'g2' }, { group: 'g1', bot: 'bot-b' }, { user: 'alice' }, { user: 'bob' }]) {
         success(await call('subscribe_home', { uid: '123' }, options));
       }
+      assert.equal((await call('unsubscribe_home',{uid:'123'},{group:'g1',user:'another'})).ok,false);
+      assert.equal((await call('subscribe_home',{uid:'123'},{group:'g1',user:'another'})).ok,false);
+      assert.equal(success(await call('get_home_subscriptions',{}, {group:'g1'})).data.subscriptions.length,1);
       success(await call('unsubscribe_home', {}, { group: 'g1' }));
       assert.equal(success(await call('get_home_subscriptions', {}, { group: 'g1' })).data.subscriptions.length, 0);
       for (const options of [{ group: 'g2' }, { group: 'g1', bot: 'bot-b' }, { user: 'alice' }, { user: 'bob' }]) {
         assert.equal(success(await call('get_home_subscriptions', {}, options)).data.subscriptions.length, 1);
       }
       assert.equal((await call('get_home_subscriptions', { userId: 'bob' })).error.code, 'INVALID_INPUT');
+    });
+    await t.test('聊天路由的查询卡片单气泡发送并附快捷按钮', async t => {
+      let html = '';
+      t.mock.method(Playwright.prototype, 'render', async value => {html = value;return Buffer.from('mock-card');});
+      app.actions.on('media.resource.capabilities', () => [{code:4000,message:'unsupported'}]);
+      for (const [text,title,cmd,userId='fixture-'+encodeURIComponent(text)] of [
+        ['+账号诊断','账号诊断','账号帮助'],
+        ['+商人历史','商人历史','商人商品'],
+        ['+商人订阅详情','商人订阅','商人历史'],
+        ['+商人商品','商人商品','商人历史'],
+        ['+我的家园订阅','家园订阅','提醒列表'],
+        ['+提醒列表','提醒列表','订阅帮助'],
+        ['+我的换蛋订阅','换蛋订阅','换蛋广场'],
+        ['+我的换蛋帖','我的换蛋帖','换蛋广场'],
+        ['+换蛋广场 1','换蛋广场','我的换蛋帖','alice'],
+        ['+运行诊断','运行诊断','管理帮助','local-admin'],
+        ['/洛克素材','素材管理','检查素材','asset-admin'],
+        ['+uid 437023912','玩家名片','家园 437023912'],
+        ['+家园状态 123456','家园状态','家园 123456']
+      ]) {
+        html = '';
+        const result = await app.dispatch(app.events.groupMessage({text,userId,platform:'qq-bot',groupId:'g2',botId:'bot-a',messageId:text}));
+        assert.equal(result.messages.length,1,text);
+        const m = result.messages[0];
+        assert.ok(html.includes(title),text+' '+m.text.slice(0,80));
+        assert.ok(m.commands.includes('/洛克'+cmd),text+' '+m.commands.join(','));
+      }
+      qrFailures.add('private-qr');
+      await app.dispatch(app.events.privateMessage({text:'/wgqq登录',messageId:'private-login',userId:'private-qr',platform:'qq-bot',botId:'bot-a'}));
+      assert.ok(requests.some(item=>item.path.endsWith('/qr')&&item.user==='private-qr'));
+      await app.dispatch(app.events.groupMessage({text:'/wgqq登录',messageId:'group-login',userId:'room-qr',groupId:'room',platform:'qq-bot',botId:'bot-a'}));
+      assert.ok(!requests.some(item=>item.path.endsWith('/qr')&&item.user==='room-qr'));
+      bindings.set('confirm-user',[{id:'confirm-1',frameworkToken:'SECRET-test',isPrimary:true}]);
+      const remove=async(text,messageId)=>app.dispatch(app.events.privateMessage({text,messageId,userId:'confirm-user',platform:'qq-bot',botId:'bot-a'}));
+      const preview=await remove('/wg删除账号 1','remove-preview');
+      assert.equal(bindings.get('confirm-user').length,1);
+      const confirm=preview.messages[0]?.commands.find(cmd=>cmd.startsWith('/wg删除账号 1 确认'));
+      assert.ok(confirm,preview.messages[0]?.text);
+      await app.clock.advance(1100);
+      const done=await remove(confirm,'remove-confirm');
+      assert.equal(bindings.get('confirm-user').length,0,done.messages[0]?.text);
+      const start=requests.length;
+      const bulk=await app.dispatch(app.events.groupMessage({text:'+取消换蛋订阅',userId:'bulk',groupId:'g1',messageId:'bulk'}));
+      assert.match(bulk.messages[0].text,/60 秒/);
+      assert.ok(bulk.messages[0].commands.some(cmd=>cmd.includes('确认')));
+      await app.dispatch(app.events.groupMessage({text:'+取消换蛋订阅 不存在',userId:'invalid-target',messageId:'cancel-missing'}));
+      assert.equal(requests.slice(start).filter(x=>x.method==='DELETE').length,0);
+      await app.dispatch(app.events.groupMessage({text:'+取消换蛋订阅 s2',userId:'existing-target',messageId:'cancel-specific'}));
+      assert.deepEqual(requests.slice(start).filter(x=>x.method==='DELETE').map(x=>x.path.split('/').at(-1)),['s2']);
     });
   } finally {
     for (const item of [...qrGates.values(), ...statusGates.values()]) item.release();

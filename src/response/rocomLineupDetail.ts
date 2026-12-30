@@ -1,4 +1,6 @@
-import { reply } from '@src/model/reply';
+import { sendNotice } from '@src/model/reply';
+import { nav } from '@src/model/bubbles';
+import { waiting, reply } from '@src/model/reply';
 import RocomLineupCard from '@src/img/views/RocomLineupCard';
 import { buildRocomLineupDetailText, getRocomLineupDetail } from '@src/model/rocomLineup';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
@@ -11,22 +13,20 @@ export default async () => {
   });
   const [route] = useRoute();
   const [message] = useMessage();
-  const statusFormat = Format.create();
-  const statusMarkdown = Format.createMarkdown();
   const format = Format.create();
   const md = Format.createMarkdown();
-  const rawArgs = String(route.rawArgs ?? '').trim();
+  const [rawArgs, back = ''] = route.rawArgs.join(' ').trim().split(' 返回 ');
+
+  const finish = waiting(message, '正在查询，请稍候…');
 
   try {
-    statusMarkdown.addText(rawArgs ? `正在查询阵容 ${rawArgs} 的详情...` : '正在查询阵容详情，请稍后...');
-    statusFormat.addMarkdown(statusMarkdown);
-    void message.send({ format: statusFormat });
-
     const context = getWeGameUserContext(event);
     const result = await getRocomLineupDetail(context, rawArgs);
 
-    if (
-      await reply(message, undefined, () =>
+    await reply(
+      message,
+      buildRocomLineupDetailText(result),
+      () =>
         renderComponentIsHtmlToBuffer(RocomLineupCard, {
           data: {
             mode: 'detail',
@@ -35,17 +35,24 @@ export default async () => {
             totalPages: 1,
             lineups: [result]
           }
-        })
-      )
-    )
-      return;
-
-    md.addText(buildRocomLineupDetailText(result));
-    format.addMarkdown(md);
-    await message.send({ format });
+        }),
+      [
+        ['阵容', ('/洛克阵容 ' + back).trim()],
+        ...nav('战绩', '精灵列表'),
+        ...result.pets
+          .filter(p => p.name)
+          .slice(0, 6)
+          .map(p => [p.name, '/洛克图鉴 ' + p.name])
+      ]
+    );
   } catch (error) {
     md.addText(`查询阵容失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    await message.send({ format });
+    await sendNotice(message, format, [
+      ['查询帮助', '/洛克查询帮助'],
+      ['首页', '/洛克帮助']
+    ]);
+  } finally {
+    finish();
   }
 };

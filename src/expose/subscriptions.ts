@@ -3,14 +3,15 @@ import { reminders, reminderScope } from '../model/reminders';
 import { monitorText } from '../model/monitor';
 import { requireMaster } from './writes';
 import { homeSubscriptionSchema } from './schemas';
-import { ExposeError, getCurrentEvent } from 'alemonjs';
+import { ExposeError, getCurrentEvent, isMaster } from 'alemonjs';
 import { query, emptyInput, object, text, uid, dataQuery, action, record, array, stringSchema } from './shared';
 import { merchantStatus, subscribeRocomMerchantResult, unsubscribeRocomMerchant } from '../model/rocomMerchantSubscription';
 import {
   buildEggSubscriptionKey,
   getEggSubscriptionsByTarget,
   upsertEggSubscription,
-  deleteEggSubscription,
+  deleteHomeSelection,
+  canManageHome,
   queryRocomEggStatus,
   TARGET_GROUP,
   TARGET_PRIVATE
@@ -111,40 +112,43 @@ export const subscriptionActions = {
       const targetUid = uid(input.uid);
       const target = scope();
 
-      await upsertEggSubscription(buildEggSubscriptionKey(target.botId, target.targetId, target.targetType, targetUid), {
-        platform: target.event.Platform,
-        destination: target.groupId ? Reflect.get(target.event, 'SpaceId') : Reflect.get(target.event, 'OpenId'),
-        target_type: target.targetType,
-        bot_id: target.botId,
-        group_id: target.groupId,
-        user_id: target.groupId ? '' : target.userId,
-        target_uid: targetUid,
-        mention_all: input.mentionAll ?? false,
-        last_egg_count: 0,
-        last_pushed_egg_count: 0,
-        last_push_time: '',
-        last_check_time: '',
-        updated_by: target.userId
-      });
+      await upsertEggSubscription(
+        buildEggSubscriptionKey(target.botId, target.targetId, target.targetType, targetUid),
+        {
+          platform: target.event.Platform,
+          destination: target.groupId ? Reflect.get(target.event, 'SpaceId') : Reflect.get(target.event, 'OpenId'),
+          target_type: target.targetType,
+          bot_id: target.botId,
+          group_id: target.groupId,
+          user_id: target.groupId ? '' : target.userId,
+          target_uid: targetUid,
+          mention_all: input.mentionAll ?? false,
+          last_egg_count: 0,
+          last_pushed_egg_count: 0,
+          last_push_time: '',
+          last_check_time: '',
+          updated_by: target.userId
+        },
+        isMaster(target.userId, target.event.Platform)
+      );
 
       return `已订阅 UID ${targetUid} 的家园蛋状态`;
     },
     'write'
   ),
   unsubscribe_home: query<{ uid?: string }>(
-    '取消当前会话的家园订阅；省略 UID 时取消当前会话全部家园订阅',
+    '取消当前会话的家园订阅；省略 UID 时取消当前会话中调用者可管理的家园订阅',
     object({ uid: text }),
     async input => {
       const target = scope();
       const subs = await getEggSubscriptionsByTarget(target.botId, target.targetId, target.targetType);
       const targetUid = input.uid ? uid(input.uid) : undefined;
-      let count = 0;
-
-      for (const sub of subs.filter(item => !targetUid || item.target_uid === targetUid)) {
-        if (await deleteEggSubscription(sub.key)) {
-          count++;
-        }
-      }
+      const master = isMaster(target.userId, target.event.Platform);
+      const count = await deleteHomeSelection(
+        subs.filter(s => (targetUid ? s.target_uid === targetUid : canManageHome(s, target.userId, master))),
+        target.userId,
+        master
+      );
 
       return `已取消 ${count} 个家园蛋状态订阅`;
     },

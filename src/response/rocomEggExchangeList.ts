@@ -1,4 +1,7 @@
-import { reply } from '@src/model/reply';
+import { sendNotice } from '@src/model/reply';
+import { sheet, pages } from '@src/model/bubbles';
+import { waiting } from '@src/model/reply';
+
 import { buildExchangeListText, fetchEggExchanges, parseExchangePageArg } from '@src/model/rocomEggExchange';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage, useRoute } from 'alemonjs';
@@ -9,24 +12,26 @@ export default async () => {
   });
   const [message] = useMessage();
   const [route] = useRoute();
-  const statusFormat = Format.create();
-  const statusMarkdown = Format.createMarkdown();
   const format = Format.create();
   const md = Format.createMarkdown();
 
+  const finish = waiting(message, '正在查询，请稍候…');
+
   try {
     const pageNo = parseExchangePageArg(String(route.rawArgs ?? ''));
-
-    statusMarkdown.addText(`正在查询换蛋广场，第 ${pageNo} 页...`);
-    statusFormat.addMarkdown(statusMarkdown);
-    void message.send({ format: statusFormat });
 
     const context = getWeGameUserContext(event);
     const data = await fetchEggExchanges(pageNo, context.userIdentifier);
     const items = Array.isArray(data.items) ? (data.items as Array<Record<string, unknown>>) : [];
 
     if (items.length === 0) {
-      throw new Error(pageNo > 1 ? '该页没有更多换蛋帖了' : '当前换蛋广场暂无帖子');
+      await sheet(message, '暂无结果', pageNo > 1 ? '该页没有更多换蛋帖了' : '当前换蛋广场暂无帖子', [
+        ['发布帖子', '/洛克发布换蛋帖 '],
+        ['刷新', '/洛克换蛋广场'],
+        ['我的帖子', '/洛克我的换蛋帖']
+      ]);
+
+      return;
     }
 
     const pageInfo = {
@@ -35,13 +40,22 @@ export default async () => {
       total: Number(data.total) || items.length
     };
 
-    await reply(message, buildExchangeListText(items, pageInfo), undefined, [
+    await sheet(message, '换蛋广场', buildExchangeListText(items, pageInfo), [
+      ...pages('/洛克换蛋广场', pageInfo.page_no, pageInfo.total_pages),
       ['我的帖子', '/洛克我的换蛋帖'],
-      ['我的订阅', '/洛克我的换蛋订阅']
+      ['我的订阅', '/洛克我的换蛋订阅'],
+      ['发布帖子', '/洛克发布换蛋帖 '],
+      ['订阅换蛋', '/洛克订阅换蛋 '],
+      ['刷新', '/洛克换蛋广场 ' + pageInfo.page_no]
     ]);
   } catch (error) {
     md.addText(`换蛋广场查询失败：${error instanceof Error ? error.message : '未知错误'}`);
     format.addMarkdown(md);
-    void message.send({ format });
+    await sendNotice(message, format, [
+      ['精灵帮助', '/洛克精灵帮助'],
+      ['首页', '/洛克帮助']
+    ]);
+  } finally {
+    finish();
   }
 };

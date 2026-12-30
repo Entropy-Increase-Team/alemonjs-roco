@@ -16,7 +16,7 @@ export default async () => {
   const format = Format.create();
   const md = Format.createMarkdown();
 
-  const shareCode = String(route.rawArgs ?? '').trim();
+  const shareCode = route.rawArgs.join(' ').trim();
 
   const finish = waiting(message, '正在查询，请稍候…');
 
@@ -37,7 +37,8 @@ export default async () => {
       message,
       team.teams.map(x => x.pet.name + ' · ' + x.skills.map(k => k.name).join('、')).join('\n'),
       () => renderComponentIsHtmlToBuffer(RocomShareCodeTeamCard, { team }),
-      [...nav('阵容', '战绩'), ['再次解析', '/洛克阵容解析 ']]
+      [...nav('阵容', '战绩'), ['再次解析', '/洛克阵容解析 ']],
+      '分享码 ' + (team.share_code || shareCode)
     );
   } catch (error) {
     md.addText(`阵容码解析失败：${error instanceof Error ? error.message : '未知错误'}`);

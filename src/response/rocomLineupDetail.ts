@@ -43,7 +43,8 @@ export default async () => {
           .filter(p => p.name)
           .slice(0, 6)
           .map(p => [p.name, '/洛克图鉴 ' + p.name])
-      ]
+      ],
+      result.shareCode && result.shareCode !== result.id ? '分享码 ' + result.shareCode : ''
     );
   } catch (error) {
     md.addText(`查询阵容失败：${error instanceof Error ? error.message : '未知错误'}`);

@@ -1,3 +1,4 @@
+import { homeAction } from '@src/model/rocomEggSubscription';
 import { sendNotice } from '@src/model/reply';
 import { nav } from '@src/model/bubbles';
 import { waiting, reply } from '@src/model/reply';
@@ -35,7 +36,7 @@ export default async () => {
         ['家园精灵', '/洛克家园精灵 ' + result.uid],
         ['收蛋状态', '/洛克家园状态 ' + result.uid],
         ['刷新', '/洛克刷新家园 ' + result.uid],
-        ['订阅家园', '/洛克订阅家园 ' + result.uid + ' '],
+        await homeAction(event, result.uid),
         ...nav('订阅帮助')
       ]
     );

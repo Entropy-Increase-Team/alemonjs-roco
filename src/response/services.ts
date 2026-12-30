@@ -1,4 +1,3 @@
-import { renderSheet } from '@src/model/bubbles';
 import { nav } from '@src/model/bubbles';
 import { useEvent, useRoute, useMessage, type EventsEnum } from 'alemonjs';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
@@ -19,10 +18,12 @@ export default async (e: EventsEnum) => {
   try {
     const data = await serviceQuery(getWeGameUserContext(event), title, route.rawArgs.join(' '));
 
-    await reply(message, data.text, data.rows.length ? () => renderComponentIsHtmlToBuffer(ServiceCard, { data }) : () => renderSheet('暂无结果', data.text), [
-      ...data.buttons,
-      ...nav('查询帮助')
-    ]);
+    await reply(
+      message,
+      data.text,
+      data.rows.length && !(title === '好友关系' && data.rows.length <= 2) ? () => renderComponentIsHtmlToBuffer(ServiceCard, { data }) : undefined,
+      [...data.buttons, ...nav('查询帮助')]
+    );
   } catch (error) {
     await reply(message, error instanceof Error ? error.message : '查询失败');
   } finally {

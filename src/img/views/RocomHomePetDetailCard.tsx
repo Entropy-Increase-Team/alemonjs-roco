@@ -37,7 +37,7 @@ export default function RocomHomePetDetailCard({ data: d }: { data: RocomHomePet
                     .join(' · ')}
                 </div>
                 <div style={{ fontSize: 17, color: '#e4dcc9', marginTop: 9 }}>
-                  {p.defaultName && p.defaultName !== p.name ? p.defaultName + ' · ' : ''}GID {p.petGid || '--'}
+                  {p.defaultName && p.defaultName !== p.name ? p.defaultName : ''} {d.pets.length > 1 ? 'GID ' + (p.petGid || '--') : ''}
                 </div>
               </div>
             </div>

@@ -1,4 +1,4 @@
-import { nav, sheet } from '@src/model/bubbles';
+import { choiceGroup, nav, sheet, pages } from '@src/model/bubbles';
 import { accessReport, getWeGameUserContext, credentialReport, inactiveReport } from '@src/model/wegameAccount';
 import { merchantHistoryPage } from '@src/model/rocomMerchantRealtime';
 import { createEvent, useMessage, useRoute, type EventsEnum } from 'alemonjs';
@@ -48,9 +48,20 @@ export default async (e: EventsEnum) => {
     const op = cmd.match(/(取消订阅|订阅)(公告|菜园|灵感)/);
 
     if (!op) {
-      await sheet(message, '提醒列表', await reminders.list(scope), [
+      const lines = (await reminders.list(scope)).split('\n');
+      const { args, choices } = choiceGroup(route.rawArgs.join(' '));
+      const total = Math.max(1, Math.ceil(lines.length / 10));
+      const page = Number(args || 1);
+
+      if (!Number.isInteger(page) || page < 1 || page > total) return reply(message, '提醒列表共 ' + total + ' 页', undefined, nav('提醒列表'));
+      const visible = lines.slice((page - 1) * 10, page * 10);
+      const prefix = total > 1 ? '第 ' + page + ' / ' + total + ' 页\n' : '';
+      const menu = await reminders.menu(scope, Boolean(event.IsMaster));
+
+      await sheet(message, '提醒列表', prefix + visible.join('\n'), [
+        ...pages('/洛克提醒列表', page, total),
         ...nav('我的家园订阅', '商人订阅详情', '我的换蛋订阅', '订阅帮助'),
-        ...(await reminders.menu(scope, Boolean(event.IsMaster)))
+        ...choices('/洛克提醒列表 ' + page, menu)
       ]);
 
       return;

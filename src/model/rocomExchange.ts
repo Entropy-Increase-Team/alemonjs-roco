@@ -127,7 +127,7 @@ export async function getRocomExchangeHall(context: WeGameContext, rawArgs = '')
   const { credential } = await resolveActiveWeGameCredential(context);
 
   if (!credential?.frameworkToken) {
-    throw new Error('当前没有可用的 WeGame 凭证，请先发送 #wgqq登陆 或 #wgwx登陆');
+    throw new Error('当前没有可用的 WeGame 凭证，请私聊机器人登录 WeGame');
   }
 
   const params: Record<string, string> = {

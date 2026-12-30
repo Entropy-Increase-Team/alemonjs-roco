@@ -8,7 +8,7 @@ import { buildWeGameCatalogText, buildWeGameHelpText } from '../lib/model/wegame
 test('指令手册覆盖所有聊天处理器和动态命令，地址与注册表一致', async () => {
   const source = await readFile(new URL('../src/router.ts', import.meta.url), 'utf8');
   const handbook = await readFile(new URL('../docs/commands.md', import.meta.url), 'utf8');
-  const commands = new Set([...handbook.matchAll(/^\| `\/([^ `]+)[^`]*` \| (?:图片|文本) \| [^|]+ \| [^|]+ \|$/gm)].map(m => m[1]));
+  const commands = new Set([...handbook.matchAll(/^\| `\/([^ `]+)[^`]*` +\| +(图片|图片＋文本|文本) +\| [^|]+ \| [^|]+ \|$/gm)].map(m => m[1]));
   const routes = new Map();
   for (const [, body, handler] of source.matchAll(/baseGroup\.use\(([\s\S]*?)\(\) => import\('@src\/response\/(\w+)'\)/g)) {
     const keys = routes.get(handler) ?? new Set();

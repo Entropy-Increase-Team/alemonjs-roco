@@ -1,7 +1,7 @@
 import { sendNotice } from '@src/model/reply';
-import { waiting } from '@src/model/reply';
+import { waiting, reply } from '@src/model/reply';
 import { nav, sheet } from '@src/model/bubbles';
-import { buildRocomSearchText, searchRocomPlayer } from '@src/model/rocomQuery';
+import { searchRocomPlayer } from '@src/model/rocomQuery';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage, useRoute } from 'alemonjs';
 
@@ -21,11 +21,14 @@ export default async () => {
     const context = getWeGameUserContext(event);
     const result = await searchRocomPlayer(context, rawArgs);
 
-    await sheet(message, '玩家名片', buildRocomSearchText(result.uid, result.rows), [
-      ['家园', '/洛克家园 ' + result.uid],
-      ['家园精灵', '/洛克家园精灵 ' + result.uid],
-      ...nav('查询帮助')
-    ]);
+    const details = result.rows
+      .filter(row => (row.label || row.field) && String(row.value).trim() !== result.uid)
+      .map(row => (row.label || row.field) + '：' + (row.value || '未返回'))
+      .join('\n');
+    const keys = [['家园', '/洛克家园 ' + result.uid], ['家园精灵', '/洛克家园精灵 ' + result.uid], ...nav('查询帮助')];
+
+    if (!details) await reply(message, '未找到玩家资料，请检查 UID。', undefined, [['重新查询', '/洛克uid '], ...nav('查询帮助')]);
+    else await sheet(message, '玩家名片', details, keys, 'UID ' + result.uid);
 
     return;
   } catch (error) {

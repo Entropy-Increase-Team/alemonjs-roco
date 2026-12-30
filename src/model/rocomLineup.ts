@@ -107,7 +107,7 @@ export async function getRocomLineupList(context: WeGameContext, rawArgs = '') {
   const { credential } = await resolveActiveWeGameCredential(context);
 
   if (!credential?.frameworkToken) {
-    throw new Error('当前没有可用的 WeGame 凭证，请先发送 #wgqq登陆 或 #wgwx登陆');
+    throw new Error('当前没有可用的 WeGame 凭证，请私聊机器人登录 WeGame');
   }
 
   const params: Record<string, string> = {
@@ -180,7 +180,7 @@ export async function getRocomLineupDetail(context: WeGameContext, rawArgs = '')
   const { credential } = await resolveActiveWeGameCredential(context);
 
   if (!credential?.frameworkToken) {
-    throw new Error('当前没有可用的 WeGame 凭证，请先发送 #wgqq登陆 或 #wgwx登陆');
+    throw new Error('当前没有可用的 WeGame 凭证，请私聊机器人登录 WeGame');
   }
 
   const accountType = resolveAccountType(credential.loginType);
@@ -209,7 +209,9 @@ export async function getRocomLineupDetail(context: WeGameContext, rawArgs = '')
     const target = lineups.find(item => normalizeText(item.id) === lineupId);
 
     if (target) {
-      return normalizeLineupCard(target);
+      const code = normalizeText(target.share_code ?? target.shareCode);
+
+      return { ...normalizeLineupCard(target), shareCode: code };
     }
   }
 

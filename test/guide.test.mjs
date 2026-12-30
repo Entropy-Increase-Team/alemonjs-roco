@@ -58,7 +58,7 @@ test('分类导航、精灵别名和主人限制', async t => {
       html = '';
       const res = await send(cmd);
       assert.ok(res.commands.length > 0, cmd);
-      assert.ok(html.includes(title), cmd);
+      if (title === '暂无结果') assert.ok(!html && res.text.includes('未找到')); else assert.ok(html.includes(title), cmd);
     }
     for (const cmd of ['/火花技能', '/洛克图鉴 迪莫', '＃迪莫图鉴']) {
       assert.ok(
@@ -156,8 +156,9 @@ test('二维码、账号、换蛋与推送卡片保留标题，超长或渲染�
     assert.ok(JSON.stringify(calls.at(-1)).includes('账号帮助'));
   }
   for (const title of ['账号诊断', '失效账号预览', '换蛋审核', '换蛋事件']) {
+    html='';
     await sheet(message, title, '测试记录', [['帮助', '/洛克帮助']]);
-    assert.ok(html.includes(title) && html.includes('测试记录'));
+    if (title.includes('账号')) assert.ok(!html && JSON.stringify(calls.at(-1)).includes('测试记录')); else assert.ok(html.includes(title) && html.includes('测试记录'));
   }
   for (const title of ['公告更新', '收蛋提醒', '菜园提醒', '灵感提醒']) {
     await pushCard(title, '提示内容');
@@ -217,4 +218,44 @@ test('二维码渲染失败保留扫码提示，明确拒收时只给重试入�
     assert.ok(calls[0].includes('请勿转发二维码') && calls[0].includes('/wg账号列表'));
     if (receipt?.media) assert.ok(calls[1].includes('重新登录') && !calls[1].includes('Buffer'));
   }
+});
+
+test('图文成功只附可复制内容，失败回退一次，重复按钮合并', async () => {
+  const { reply } = await import('../lib/model/reply.js');
+  const caption = '分享码 SAMPLE-123';
+  for (const [image, rejected] of [[true,false],[false,false],[true,true]]) {
+    const calls = [];
+    const message = {send: async ({format}) => {
+      calls.push(JSON.stringify(format.value));
+      return rejected && calls.length === 1 ? {code:4000,media:{stage:'upload'}} : true;
+    }};
+    const ok = await reply(message, '火花与喵喵\n' + caption, async () => image && Buffer.from('image'), [['阵容','/洛克阵容'],['重复','/洛克阵容']], caption);
+    assert.ok(ok);
+    assert.equal(calls.length, rejected ? 2 : 1);
+    assert.equal(calls.at(-1).split(caption).length,2);
+    assert.equal(calls.at(-1).includes('火花与喵喵'), !image || rejected);
+    assert.equal(calls.at(-1).split('/洛克阵容').length,2);
+  }
+});
+
+test('公告提醒卡片移除网址及操作指令，正文保留唯一原文链接', async t => {
+  const { pushCard } = await import('../lib/model/bubbles.js');
+  let html = '';
+  t.mock.method(Playwright.prototype, 'render', async value => {html = value; return Buffer.from('image');});
+  const url = 'https://rocom.qq.com/web202507/sub/detail.html?newsid=23';
+  const send = await pushCard('公告更新', '王国公告\n新活动\n'+url+'\n/洛克公告 ID23');
+  assert.ok(html.includes('新活动') && !html.includes(url) && !html.includes('/洛克公告 ID23'));
+  const payload = await send(async format => JSON.stringify(format.value));
+  assert.ok(!payload.includes('新活动'));
+  assert.equal(payload.split(url).length,2);
+});
+
+test('缺少凭证给出私聊登录入口，普通失败保留原操作', async () => {
+  const { reply } = await import('../lib/model/reply.js');
+  let body;
+  const message = { send: async ({format}) => {body = JSON.stringify(format.value);return true;} };
+  await reply(message, '查询失败：当前没有可用的 WeGame 凭证，请私聊机器人登录 WeGame');
+  assert.ok(body.includes('/wgqq登录 ') && body.includes('/wgwx登录 '));
+  await reply(message, '查询失败', undefined, [['重试','/洛克档案']]);
+  assert.ok(!body.includes('/wgqq登录') && body.includes('/洛克档案'));
 });

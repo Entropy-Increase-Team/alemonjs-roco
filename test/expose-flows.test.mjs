@@ -491,7 +491,9 @@ test('real Expose business flows with isolated backend and persistence', async t
         const result = await app.dispatch(app.events.groupMessage({text,userId,platform:'qq-bot',groupId:'g2',botId:'bot-a',messageId:text}));
         assert.equal(result.messages.length,1,text);
         const m = result.messages[0];
-        assert.ok(html.includes(title),text+' '+m.text.slice(0,80));
+        if (['账号诊断','商人订阅','家园订阅','提醒列表','换蛋订阅','我的换蛋帖','运行诊断'].includes(title)) assert.ok(!html && m.text.trim(),text);
+        else assert.ok(html.includes(title),text+' '+m.text.slice(0,80));
+        if(title==='玩家名片') assert.ok(!html.includes('437023912') && m.text.includes('UID 437023912'));
         assert.ok(m.commands.includes('/洛克'+cmd),text+' '+m.commands.join(','));
       }
       bindings.set('many-accounts', Array.from({ length: 8 }, (_, i) => ({ id: 'binding-' + i, nickname: '玩家' + i, isValid: true })));

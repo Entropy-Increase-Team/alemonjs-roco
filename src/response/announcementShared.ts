@@ -15,7 +15,13 @@ export function parseAnnouncementArgs(suffix: string) {
 
   return { tab: m[1] ?? '最新', page: Number(m[2] ?? 1), id: Number(m[3] ?? 0), idx: Number(m[4] ?? 0), part: Number(m[5] ?? 1) };
 }
-export async function announce(message: Parameters<typeof reply>[0], scope: string, suffix: string, api = { fetchAnnouncements, fetchAnnouncementDetail }) {
+export async function announce(
+  message: Parameters<typeof reply>[0],
+  scope: string,
+  suffix: string,
+  api = { fetchAnnouncements, fetchAnnouncementDetail },
+  subscription = ['订阅公告', '/洛克订阅公告 ']
+) {
   const original = suffix.match(/^(?:公告|最新|资讯|活动)?\s*ID([1-9]\d{0,14})\s+原文$/i);
 
   if (original) {
@@ -35,11 +41,19 @@ export async function announce(message: Parameters<typeof reply>[0], scope: stri
     const { items, totalPages } = await api.fetchAnnouncements(tag, page);
 
     if (page > Math.max(1, totalPages)) throw new Error('公告共 ' + totalPages + ' 页');
+    if (!items.length) {
+      await reply(message, '当前分类暂无公告', undefined, [
+        ['全部公告', '/洛克公告'],
+        ['活动日历', '/洛克日历']
+      ]);
+
+      return;
+    }
     const buttons = items.map((item, i) => ['第' + (i + 1) + '条', cmd + 'ID' + item.id]);
 
     if (page > 1) buttons.push(['上一页', cmd + '第' + (page - 1) + '页']);
     if (page < totalPages) buttons.push(['下一页', cmd + '第' + (page + 1) + '页']);
-    buttons.push(['活动', '/洛克公告 活动'], ['周更新', '/洛克周更新'], ['订阅公告', '/洛克订阅公告 ']);
+    buttons.push(['活动', '/洛克公告 活动'], ['周更新', '/洛克周更新'], subscription);
     const sent = await reply(
       message,
       [tab + ' 第' + page + '页', ...items.map((x, i) => i + 1 + '. ' + x.title + ' ID' + x.id)].join('\n'),
@@ -71,10 +85,10 @@ export async function announce(message: Parameters<typeof reply>[0], scope: stri
   if (part > 1) buttons.push(['上篇内容', prefix + (part - 1) + '页']);
   if (part < pages.length) buttons.push(['继续阅读', prefix + (part + 1) + '页']);
   if (part + 5 <= pages.length) buttons.push(['后 5 页', prefix + (part + 5) + '页']);
-  buttons.push(['官网原文', cmd + 'ID' + target + ' 原文']);
+  buttons.push(['活动日历', '/洛克日历'], subscription);
   await reply(
     message,
-    [detail.title, part + '/' + pages.length, pages[part - 1].text, originalArticle(target)].join('\n'),
+    [detail.title, part + '/' + pages.length, pages[part - 1].text].filter(Boolean).join('\n'),
     async () => {
       const url = pages[part - 1].url;
       let image: string | undefined;
@@ -89,6 +103,7 @@ export async function announce(message: Parameters<typeof reply>[0], scope: stri
 
       return renderComponentIsHtmlToBuffer(AnnouncementDetailCard, { data: { detail, tab, idx, part, image } });
     },
-    buttons
+    buttons,
+    originalArticle(target)
   );
 }

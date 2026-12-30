@@ -15,14 +15,20 @@ export default async (e: EventsEnum) => {
 
   try {
     if (e.MessageText?.includes('换蛋审核')) {
-      await sheet(message, '换蛋审核', await eggReview(getWeGameUserContext(event).userIdentifier, id), nav('我的换蛋帖', '换蛋广场'));
+      await sheet(
+        message,
+        '换蛋审核',
+        await eggReview(getWeGameUserContext(event).userIdentifier, id, true),
+        [...nav('我的换蛋帖', '换蛋广场'), ['关闭帖子', '/洛克关闭换蛋帖 ' + id + ' ']],
+        '帖子编号 ' + id
+      );
 
       return;
     }
     if (e.MessageText?.includes('换蛋事件')) {
       const result = await eggEvents(getWeGameUserContext(event).userIdentifier, id, cursor);
 
-      await sheet(message, '换蛋事件', result.text, [
+      await sheet(message, '换蛋事件', result.text.split('\n从此处继续 ')[0], [
         ...(result.command ? [['继续查询', result.command]] : []),
         ['刷新', '/洛克换蛋事件 ' + id],
         ...nav('我的换蛋订阅', '换蛋广场', '我的换蛋帖')

@@ -43,7 +43,10 @@ export default async () => {
         args: { diameter: height === null ? '' : String(height / 100), weight: weight === null ? '' : String(weight) }
       });
 
-      await reply(message, text, () => renderComponentIsHtmlToBuffer(RocomEggSizeCard, { data }), [['重新查蛋', '/洛克查蛋 '], ...nav('精灵帮助', '换蛋广场')]);
+      await reply(message, text, data.hasResults ? () => renderComponentIsHtmlToBuffer(RocomEggSizeCard, { data }) : undefined, [
+        ['重新查蛋', '/洛克查蛋 '],
+        ...nav('精灵帮助', '换蛋广场')
+      ]);
     }
   } catch (error) {
     await reply(message, error instanceof Error ? error.message : '查蛋失败', undefined, [['重新查蛋', '/洛克查蛋 '], ...nav('精灵帮助')]);

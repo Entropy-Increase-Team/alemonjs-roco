@@ -43,6 +43,12 @@ for (const [scope, dispatch] of [
       rows.flatMap(r => r.buttons.map(b => b.action.data)),
       buttons.map(b => b[1])
     );
+    const withCaption = await app.invoke(app.events.groupMessage({userId:'local'}),()=>reply(message,'回退资料',async()=>Buffer.from('test'),buttons,'UID 123456'),'caller');
+    assert.equal(withCaption.value,true);
+    assert.equal(requests.length,2);
+    assert.equal(requests[1].msg_type,7);
+    assert.equal(JSON.stringify(requests[1]).split('UID 123456').length,2);
+    assert.ok(!JSON.stringify(requests[1]).includes('回退资料') && requests[1].keyboard);
     denied = 'keyboard';
     assert.equal(await run(), true);
     assert.equal(requests.at(-1).msg_type, 7);

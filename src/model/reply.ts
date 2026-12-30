@@ -37,10 +37,31 @@ export async function dispatchBubble(submit: (format: Payload) => Promise<unknow
 
   return result;
 }
-export async function sendNotice(message: Sender, format: Payload, buttons = navigation) {
-  return accepted(await dispatchBubble(payload => message.send({ format: payload }), format, buttons).catch(() => false));
+// 需要区分明确拒收和未知回执的图片、登录码走同一发送入口。
+export function submitReply(message: Sender, format: Payload, buttons: string[][]) {
+  return dispatchBubble(payload => message.send({ format: payload }), format, buttons).catch(() => undefined);
 }
-export async function reply(message: Sender, text: string | undefined, render?: () => Promise<unknown>, buttons: string[][] = navigation) {
+
+export async function sendNotice(message: Sender, format: Payload, buttons = navigation) {
+  const loginRequired = format.value.some(
+    part =>
+      part.type === 'Markdown' &&
+      Array.isArray(part.value) &&
+      part.value.some(
+        line => line.type === 'MD.text' && typeof line.value === 'string' && line.value.endsWith('当前没有可用的 WeGame 凭证，请私聊机器人登录 WeGame')
+      )
+  );
+  const actions = loginRequired
+    ? [
+        ['QQ登录', '/wgqq登录 '],
+        ['微信登录', '/wgwx登录 '],
+        ['账号帮助', '/洛克账号帮助']
+      ]
+    : buttons;
+
+  return accepted(await submitReply(message, format, actions));
+}
+export async function reply(message: Sender, text: string | undefined, render?: () => Promise<unknown>, buttons: string[][] = navigation, caption = '') {
   const image = render
     ? await Promise.resolve()
         .then(render)
@@ -52,11 +73,13 @@ export async function reply(message: Sender, text: string | undefined, render?: 
     const format = Format.create();
 
     format.addImage(image);
-    const result = await dispatchBubble(payload => message.send({ format: payload }), format, keys).catch(() => undefined);
+    if (caption) format.addText(caption);
+    const result = await submitReply(message, format, keys);
 
     if (accepted(result)) return true;
     if (!definitelyRejected(result)) return false;
   }
+  if (caption && !text?.includes(caption)) text = [text, caption].filter(Boolean).join('\n');
   if (!text) return false;
   const format = Format.create();
   const md = Format.createMarkdown();
@@ -68,6 +91,14 @@ export async function reply(message: Sender, text: string | undefined, render?: 
 }
 
 export function addKeys(format: ReturnType<typeof Format.create>, buttons: string[][]) {
+  const seen = new Set<string>();
+
+  buttons = buttons.filter(([label, cmd]) => {
+    if (!label?.trim() || !cmd?.trim() || seen.has(cmd)) return false;
+    seen.add(cmd);
+
+    return true;
+  });
   const keys = Format.createButtonGroup();
   const size = Math.min(5, Math.max(3, Math.ceil(buttons.length / 5)));
 

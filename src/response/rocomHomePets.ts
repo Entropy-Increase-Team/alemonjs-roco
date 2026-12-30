@@ -48,10 +48,16 @@ export default async () => {
         .filter(Boolean)
         .join('\n');
 
-      await reply(message, text, () => renderComponentIsHtmlToBuffer(RocomHomePetDetailCard, { data: result.renderData }), [
-        ['返回列表', '/洛克家园精灵 ' + uid + backPage],
-        ['家园', '/洛克家园 ' + uid]
-      ]);
+      await reply(
+        message,
+        text,
+        pets.length ? () => renderComponentIsHtmlToBuffer(RocomHomePetDetailCard, { data: result.renderData }) : undefined,
+        [
+          ['返回列表', '/洛克家园精灵 ' + uid + backPage],
+          ['家园', '/洛克家园 ' + uid]
+        ],
+        pets.length === 1 && pets[0].petGid ? 'GID ' + pets[0].petGid : ''
+      );
 
       return;
     }
@@ -79,8 +85,8 @@ export default async () => {
 
     await reply(
       message,
-      [title + ' · UID ' + data.uid, ...pets.map(p => p.name + ' ' + p.eggText)].join('\n'),
-      () => renderComponentIsHtmlToBuffer(RocomHomePetsCard, { data: { ...data, title, pets } }),
+      pets.length ? [title + ' · UID ' + data.uid, ...pets.map(p => p.name + ' ' + p.eggText)].join('\n') : '当前家园暂无精灵',
+      pets.length ? () => renderComponentIsHtmlToBuffer(RocomHomePetsCard, { data: { ...data, title, pets } }) : undefined,
       buttons
     );
   } catch (error) {

@@ -175,3 +175,12 @@ test('轮询期间取消并重新订阅，不投递旧订阅的待补发公告',
   assert.deepEqual(sent, [group.target]);
   assert.equal((await service.status()).pending, 0);
 });
+
+test('提醒菜单覆盖第六项之后的订阅，其他用户无法取消', async () => {
+  const service = reminderService(repo());
+  for (let i = 1; i <= 12; i++) await service.set(group, '菜园 ' + i, true);
+  const menus = await service.menu(group, false);
+  assert.equal(menus.filter(([label]) => label.startsWith('取消菜园')).length, 12);
+  const other = await service.menu({ ...group, user: 'b' }, false);
+  assert.ok(!other.some(([label]) => label.startsWith('取消菜园')));
+});

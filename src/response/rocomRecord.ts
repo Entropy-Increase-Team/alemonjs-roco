@@ -27,10 +27,12 @@ export default async () => {
     await reply(
       message,
       buildRocomRecordText(result),
-      () =>
-        renderComponentIsHtmlToBuffer(RocomRecordCard, {
-          data: buildRocomRecordCardData(result)
-        }),
+      result.battles.length
+        ? () =>
+            renderComponentIsHtmlToBuffer(RocomRecordCard, {
+              data: buildRocomRecordCardData(result)
+            })
+        : undefined,
       [
         ...(result.pageNo > 1 ? [['上一页', '/洛克战绩 ' + (result.pageNo - 1)]] : []),
         ...(!result.finish && result.battles.length ? [['下一页', '/洛克战绩 ' + (result.pageNo + 1)]] : []),

@@ -1,5 +1,5 @@
 import { renderSheet, nav, fill } from '@src/model/bubbles';
-import { accepted, definitelyRejected, dispatchBubble, sendNotice, validImage } from '@src/model/reply';
+import { accepted, definitelyRejected, submitReply, sendNotice, validImage } from '@src/model/reply';
 import { Format } from 'alemonjs';
 
 export function buildTextFormat(text: string) {
@@ -92,7 +92,7 @@ export async function sendLogin(message: Parameters<typeof sendNotice>[0], provi
   const other = provider === 'QQ' ? fill('微信登录', '/wgwx登录') : fill('QQ登录', '/wgqq登录');
 
   const buttons = [other, ...nav('绑定列表', '账号帮助')];
-  const receipt = await dispatchBubble(payload => message.send({ format: payload }), format, buttons).catch(() => undefined);
+  const receipt = await submitReply(message, format, buttons);
 
   if (accepted(receipt)) return true;
   if (definitelyRejected(receipt)) {

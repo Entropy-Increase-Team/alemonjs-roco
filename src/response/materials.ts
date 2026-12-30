@@ -50,7 +50,6 @@ export default async (e: EventsEnum) => {
     keys.push([op + pack, '/洛克' + op + '素材 ' + pack + ' ']);
   }
   keys.push(['测试图鉴', '/迪莫图鉴'], ['运行诊断', '/洛克运行诊断']);
-  if (!action) lines.push('/洛克管理帮助 查看素材操作');
 
-  return action && action !== '检查' ? send(message, lines.join('\n'), undefined, keys) : sheet(message, '素材管理', lines.join('\n'), keys);
+  return action ? send(message, lines.join('\n'), undefined, keys) : sheet(message, '素材管理', lines.join('\n'), keys);
 };

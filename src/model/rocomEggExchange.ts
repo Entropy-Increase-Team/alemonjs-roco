@@ -137,7 +137,7 @@ export function buildExchangeListText(items: EggExchangePost[], pageInfo: { page
   return lines.join('\n');
 }
 
-export function buildMyPostsText(items: EggExchangePost[]): string {
+export function buildMyPostsText(items: EggExchangePost[], reviewOnly = false): string {
   if (items.length === 0) {
     return '你当前没有换蛋帖。';
   }
@@ -161,11 +161,13 @@ export function buildMyPostsText(items: EggExchangePost[]): string {
     const want = normalizeText(item.want_text) || '未填写';
     const postId = normalizeText(item.post_id);
 
-    return `${index + 1}. [${postId}] 我有：${have} → 想要：${want}\n   状态：${status} | 审核：${review}`;
+    const prefix = reviewOnly ? '' : `${index + 1}. [${postId}] `;
+
+    return `${prefix}我有：${have} → 想要：${want}\n   状态：${status} | 审核：${review}`;
   });
 
   lines.push('');
-  lines.push('用「+关闭换蛋帖 <帖子ID>」关闭帖子');
+  if (!reviewOnly) lines.push('用「+关闭换蛋帖 <帖子ID>」关闭帖子');
 
   return lines.join('\n');
 }
@@ -228,7 +230,7 @@ export function parseExchangePageArg(raw: string): number {
 function validateExchangeId(id: string) {
   if (!/^[\w-]{1,100}$/.test(id)) throw new Error('请输入正确的帖子或订阅编号');
 }
-export async function eggReview(user: string, id: string) {
+export async function eggReview(user: string, id: string, reviewOnly = false) {
   validateExchangeId(id);
   if (!user) throw new Error('缺少当前用户');
   const mine = await fetchMyEggExchanges(user);
@@ -241,7 +243,9 @@ export async function eggReview(user: string, id: string) {
   });
   const post = (data.post ?? data) as Record<string, unknown>;
 
-  return [buildMyPostsText([{ ...post, post_id: id }]), post.review_reason ? '审核说明：' + post.review_reason : ''].filter(Boolean).join('\n');
+  return [buildMyPostsText([{ ...post, post_id: id }], reviewOnly).trim(), post.review_reason ? '审核说明：' + post.review_reason : '']
+    .filter(Boolean)
+    .join('\n');
 }
 export function exchangeEventsText(data: Record<string, unknown>, id: string) {
   const rows = Array.isArray(data.items) ? data.items : [];

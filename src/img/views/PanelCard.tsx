@@ -20,7 +20,7 @@ export default function PanelCard({ data }: { data: Awaited<ReturnType<typeof pa
               {pet.types} {pet.variant} {pet.features.join(' · ')}
             </div>
             <div className='note'>
-              {pet.gid ? 'GID ' + pet.gid : '无 GID'} {pet.nature}
+              {data.rows.length > 1 ? (pet.gid ? 'GID ' + pet.gid : '无 GID') : ''} {pet.nature}
             </div>
             {pet.skills.length > 0 && <div>技能 · {pet.skills.join('、')}</div>}
           </div>

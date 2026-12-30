@@ -1,3 +1,4 @@
+import ReminderCard from '@src/img/views/ReminderCard';
 import NoticeCard, { type SheetName } from '@src/img/views/NoticeCard';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 import { Format } from 'alemonjs';
@@ -19,11 +20,29 @@ export function renderSheet(title: SheetName, text: string, qr?: string) {
 
   return renderComponentIsHtmlToBuffer(NoticeCard, { title, text, qr });
 }
-export function sheet(message: Parameters<typeof reply>[0], title: SheetName, text: string, buttons: string[][]) {
-  return reply(message, text, () => renderSheet(title, text), buttons);
+export function sheet(message: Parameters<typeof reply>[0], title: SheetName, text: string, buttons: string[][], caption = '') {
+  const count = text.trim().split('\n').filter(Boolean).length;
+  const compact =
+    ['暂无结果', '账号诊断', '运行诊断', '失效账号预览'].includes(title) ||
+    (title === '提醒列表' && count <= 2) ||
+    (title === '商人订阅' && text.length < 140) ||
+    (title === '家园订阅' && count <= 4) ||
+    (title === '换蛋订阅' && count <= 3) ||
+    (title === '我的换蛋帖' && text === '你当前没有换蛋帖。') ||
+    (title === '换蛋事件' && text.startsWith('暂无新匹配'));
+
+  return reply(message, text, compact ? undefined : () => renderSheet(title, text), buttons, caption);
 }
-export async function pushCard(title: SheetName, text: string, mention = false) {
-  const image = await renderSheet(title, text).catch(() => false);
+export async function pushCard(title: '公告更新' | '收蛋提醒' | '灵感提醒' | '菜园提醒', text: string, mention = false) {
+  const lines = text.split('\n');
+  const caption = title === '公告更新' ? lines.find(line => /^https:\/\/rocom\.qq\.com\//.test(line)) : undefined;
+  const body = lines.filter(line => line !== caption && !/^\/洛克(?:家园 |公告 ID)\d+$/.test(line)).join('\n');
+  const image =
+    body.length <= 3600 &&
+    lines.length <= 85 &&
+    (await Promise.resolve()
+      .then(() => renderComponentIsHtmlToBuffer(ReminderCard, { title, text: body }))
+      .catch(() => false));
   const build = (buffer?: Buffer) => {
     const format = Format.create();
 
@@ -34,8 +53,10 @@ export async function pushCard(title: SheetName, text: string, mention = false) 
       md.addNewline();
       format.addMarkdown(md);
     }
-    if (buffer) format.addImage(buffer);
-    else format.addText(text);
+    if (buffer) {
+      format.addImage(buffer);
+      if (caption) format.addText(caption);
+    } else format.addText(text);
 
     return format;
   };

@@ -165,6 +165,19 @@ export function deleteHomeSelection(rows: EggSubscription[], user: string, maste
   });
 }
 
+export async function homeAction(event: { current: Record<string, unknown> }, uid: string) {
+  const e = event.current;
+  const user = String(e.UserId ?? '');
+  const bot = String(e.BotId || e.SelfId || 'bot');
+  const group = String(e.GroupId || e.ChannelId || e.GuildId || '');
+  const isGroup = Boolean(group && group !== user);
+  const subs = await getEggSubscriptionsByTarget(bot, isGroup ? group : user, isGroup ? TARGET_GROUP : TARGET_PRIVATE).catch(() => null);
+  const sub = subs?.find(row => String(row.target_uid) === uid);
+
+  if (!subs || (sub && !canManageHome(sub, user, e.IsMaster === true))) return ['家园订阅', '/洛克我的家园订阅'];
+
+  return sub ? ['取消订阅', '/洛克取消订阅家园 ' + uid + ' '] : ['订阅家园', '/洛克订阅家园 ' + uid + ' '];
+}
 export async function getEggSubscriptionsByTarget(botId: string, targetId: string, targetType: string): Promise<EggSubscription[]> {
   const all = await readAllSubscriptions();
 
@@ -478,8 +491,6 @@ async function poll(): Promise<void> {
         if (readyPets.length > 0 && readyPets.length <= 10) {
           lines.push(readyPets.map(pet => pet.name).join('、'));
         }
-
-        lines.push(`发送 +家园状态 ${sub.target_uid} 查看详情`);
 
         try {
           if (!(await enqueue(async () => (await readAllSubscriptions())[sub.key]?.revision === sub.revision))) continue;

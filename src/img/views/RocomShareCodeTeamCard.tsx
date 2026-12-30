@@ -6,7 +6,6 @@ import { Empty } from './AdventureParts';
 export default function RocomShareCodeTeamCard({ team: t }: { team: ShareCodeTeam }) {
   return (
     <WikiSheet title='阵容解析' meta={t.mode_name + ' · ' + t.sprite_count + ' 只精灵'} element='电' footer='/洛克阵容解析 <阵容码>'>
-      <div style={{ background: '#242327', color: '#ffda74', padding: '18px 24px', overflowWrap: 'anywhere' }}>分享码 {t.share_code}</div>
       {t.teams.length ? (
         t.teams.map((p, i) => (
           <div key={i} className='line'>

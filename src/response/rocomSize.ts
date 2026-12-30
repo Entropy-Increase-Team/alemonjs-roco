@@ -19,15 +19,12 @@ export default async () => {
   try {
     const result = await getRocomSizeQuery(rawArgs);
 
-    await reply(
-      message,
-      buildRocomSizeText(result),
-      () =>
-        renderComponentIsHtmlToBuffer(RocomEggSizeCard, {
-          data: buildRocomSizeCardData(result)
-        }),
-      [...nav('精灵帮助', '换蛋广场'), ['重新查询', '/洛克尺寸查询 ']]
-    );
+    const data = buildRocomSizeCardData(result);
+
+    await reply(message, buildRocomSizeText(result), data.hasResults ? () => renderComponentIsHtmlToBuffer(RocomEggSizeCard, { data }) : undefined, [
+      ...nav('精灵帮助', '换蛋广场'),
+      ['重新查询', '/洛克尺寸查询 ']
+    ]);
 
     return;
   } catch (error) {

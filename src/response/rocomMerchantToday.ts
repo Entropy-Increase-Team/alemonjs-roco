@@ -1,3 +1,4 @@
+import { merchantActions } from '@src/model/rocomMerchantSubscription';
 import { sendNotice } from '@src/model/reply';
 import { nav } from '@src/model/bubbles';
 import { waiting, reply } from '@src/model/reply';
@@ -30,7 +31,7 @@ export default async () => {
         renderComponentIsHtmlToBuffer(RocomMerchantTodayCard, {
           data: buildRocomMerchantTodayCardData(payload)
         }),
-      [...nav('商人订阅详情', '商人历史', '商人商品'), ['刷新', '/洛克今日远行商人'], ['订阅商品', '/洛克订阅远行商人 ']]
+      [...nav('商人订阅详情', '商人历史', '商人商品'), ['刷新', '/洛克今日远行商人'], ...(await merchantActions(event).catch(() => []))]
     );
   } catch (error) {
     md.addText(`今日远行商人信息查询失败：${error instanceof Error ? error.message : '未知错误'}`);

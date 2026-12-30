@@ -1,4 +1,3 @@
-import { renderSheet } from '@src/model/bubbles';
 import { encyclopedia } from '@src/model/encyclopedia';
 import { reply, waiting } from '@src/model/reply';
 import { useRoute, useMessage } from 'alemonjs';
@@ -13,12 +12,10 @@ export default async () => {
   try {
     const data = await encyclopedia(route.rawArgs.join(' '));
 
-    await reply(
-      message,
-      data.text,
-      data.rows.length ? () => renderComponentIsHtmlToBuffer(EncyclopediaCard, { data }) : () => renderSheet('暂无结果', data.text),
-      [...data.buttons, ['图鉴帮助', '/洛克图鉴帮助']]
-    );
+    await reply(message, data.text, data.rows.length ? () => renderComponentIsHtmlToBuffer(EncyclopediaCard, { data }) : undefined, [
+      ...data.buttons,
+      ['图鉴帮助', '/洛克图鉴帮助']
+    ]);
   } catch (error) {
     await reply(message, error instanceof Error ? error.message : '百科查询失败');
   } finally {

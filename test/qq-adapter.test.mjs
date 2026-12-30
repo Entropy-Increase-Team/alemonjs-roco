@@ -129,3 +129,38 @@ test('主动提醒保留订阅键，QQ 群和私聊按各自地址投递，失�
     ['user', 7]
   ]);
 });
+
+test('按钮压缩不改变指令，保留引用、配色和待补参数', async () => {
+  const { sendCard } = await import('../lib/model/reply.js');
+  const buttons = Array.from({ length: 25 }, (_, i) => ['图鉴资料' + i, '/洛克图鉴 ' + (i || '')]);
+  const event = app.events.privateMessage({ userId: 'u', platform: 'qq-bot' });
+  const calls = [];
+  const message = {send: async payload => { calls.push(payload); return true; }};
+  await app.runHandler(() => sendCard(message, '备用', async () => Buffer.from('image'), buttons, '说明'), event);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].replyId, event.MessageId);
+  const rows = calls[0].format.value.at(-1).value.map(row => row.value.map(button => button.options));
+  assert.equal(rows.length, 5);
+  assert.deepEqual(rows.flat().map(b => b.data), buttons.map(b=>b[1]));
+  assert.equal(rows[0][0].autoEnter, false);
+  assert.ok(rows.flat().slice(1).every(b => b.autoEnter));
+  rows.forEach((row,i) => assert.ok(row.every(b=> b.style === (i ? 'gray' : 'blue'))));
+});
+
+test('WeGame 登录会话在临时上传期间失效，不投递旧二维码', async () => {
+  const { beginLogin, sendLogin } = await import('../lib/response/wegameResponseShared.js');
+  const release = beginLogin('qr-user');
+  const event = app.events.privateMessage({ userId: 'u', platform: 'qq-bot', botId: 'local' });
+  let usage;
+  app.actions.on('media.resource.upload', ({payload}) => {
+    usage = payload.params.usage;
+    release();
+    return [{ code: 2000, data: { usage } }];
+  });
+  const calls = [];
+  const result = await app.runHandler(() => sendLogin({send:async p => calls.push(p)}, 'QQ', 'https://example.invalid/qr', release.active), event);
+  assert.deepEqual(result.errors, []);
+  assert.equal(usage, 'message');
+  assert.equal(calls.length, 0);
+  assert.equal(result.value, false);
+});

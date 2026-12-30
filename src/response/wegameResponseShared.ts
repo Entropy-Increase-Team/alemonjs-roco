@@ -1,6 +1,6 @@
 import { renderSheet, nav, fill } from '@src/model/bubbles';
 import { accepted, definitelyRejected, submitReply, sendNotice, validImage } from '@src/model/reply';
-import { Format } from 'alemonjs';
+import { Format, getCurrentEvent, useMedia, ResultCode } from 'alemonjs';
 
 export function buildTextFormat(text: string) {
   const format = Format.create();
@@ -70,11 +70,15 @@ export function extractAccountIndex(raw: string, usage: string): number {
   return Number(value);
 }
 
-export async function sendLogin(message: Parameters<typeof sendNotice>[0], provider: 'QQ' | '微信', source: string) {
+export async function sendLogin(message: Parameters<typeof sendNotice>[0], provider: 'QQ' | '微信', source: string, active = () => true) {
   const text = '请使用另一台设备的' + provider + '扫码登录 WeGame\n确认后会自动同步账号。请勿转发二维码。';
   const normalized = normalizeImageValue(source);
   const raw = normalized.replace(/^base64:\/\//, '');
   const format = Format.create();
+
+  const event = getCurrentEvent();
+  let picture: Buffer | string = normalized;
+  let caption = text;
 
   if (/^(?:iVBOR|\/9j\/|R0lGOD)[a-zA-Z0-9+/=]+$/.test(raw)) {
     const original = Buffer.from(raw, 'base64');
@@ -83,19 +87,33 @@ export async function sendLogin(message: Parameters<typeof sendNotice>[0], provi
     const mime = raw.startsWith('iVBOR') ? 'png' : raw.startsWith('R0l') ? 'gif' : 'jpeg';
     const image = await renderSheet(provider === 'QQ' ? 'QQ登录' : '微信登录', text, 'data:image/' + mime + ';base64,' + raw).catch(() => false);
 
-    if (validImage(image)) format.addImage(image);
-    else {
-      format.absorb(buildTextFormat(text));
-      format.addImage(original);
+    if (validImage(image)) {
+      picture = image;
+      caption = '';
+    } else picture = original;
+  }
+  if (!active()) return false;
+  if (event?.Platform === 'qq-bot') {
+    const [media] = useMedia(event);
+    const input = Buffer.isBuffer(picture) ? { data: picture.toString('base64') } : normalized.startsWith('base64://') ? { data: raw } : { url: normalized };
+    const upload = await media.upload({ type: 'image', usage: 'message', ...input }).catch(() => null);
+
+    if (!active()) return false;
+    if (upload?.code !== ResultCode.Ok || !upload.data) {
+      await sendNotice(message, buildTextFormat('二维码上传失败，请重新登录。'), [fill('重新登录', provider === 'QQ' ? '/wgqq登录' : '/wgwx登录')]);
+
+      return false;
     }
-  } else format.absorb(buildTextImageFormat(text, source));
+    format.addImage(upload.data);
+  } else format.addImage(picture);
+  if (caption) format.addText(caption);
   const other = provider === 'QQ' ? fill('微信登录', '/wgwx登录') : fill('QQ登录', '/wgqq登录');
 
   const buttons = [other, ...nav('绑定列表', '账号帮助')];
-  const receipt = await submitReply(message, format, buttons);
+  const receipt = await submitReply(message, format, buttons, active);
 
   if (accepted(receipt)) return true;
-  if (definitelyRejected(receipt)) {
+  if (active() && definitelyRejected(receipt)) {
     const retry = fill('重新登录', provider === 'QQ' ? '/wgqq登录' : '/wgwx登录');
 
     await sendNotice(message, buildTextFormat('二维码发送失败，请重新登录。'), [retry, ...buttons]);
@@ -110,5 +128,13 @@ export function beginLogin(key: string) {
   if (!key || loginSessions.has(key)) return;
   loginSessions.add(key);
 
-  return () => loginSessions.delete(key);
+  let open = true;
+
+  return Object.assign(
+    () => {
+      if (open) loginSessions.delete(key);
+      open = false;
+    },
+    { active: () => open && loginSessions.has(key) }
+  );
 }

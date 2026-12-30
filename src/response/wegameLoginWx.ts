@@ -39,7 +39,7 @@ export default async () => {
       throw new Error('接口未返回完整二维码信息');
     }
 
-    if (!(await sendLogin(message, '微信', qrImage))) return;
+    if (!(await sendLogin(message, '微信', qrImage, release.active))) return;
 
     const credential = await waitWeGameLogin(context.userIdentifier, context.userKey, 'wechat', frameworkToken, {
       onStatusChange: async status => {

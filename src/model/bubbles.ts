@@ -2,7 +2,7 @@ import ReminderCard from '@src/img/views/ReminderCard';
 import NoticeCard, { type SheetName } from '@src/img/views/NoticeCard';
 import { renderComponentIsHtmlToBuffer } from 'jsxp';
 import { Format } from 'alemonjs';
-import { reply, validImage, definitelyRejected } from './reply';
+import { sendCard, validImage, definitelyRejected } from './reply';
 
 export const nav = (...names: string[]) => names.map(name => [name, name === '绑定列表' ? '/wg账号列表' : '/洛克' + name]);
 export function pages(prefix: string, page: number, total: number) {
@@ -20,7 +20,7 @@ export function renderSheet(title: SheetName, text: string, qr?: string) {
 
   return renderComponentIsHtmlToBuffer(NoticeCard, { title, text, qr });
 }
-export function sheet(message: Parameters<typeof reply>[0], title: SheetName, text: string, buttons: string[][], caption = '') {
+export function sheet(message: Parameters<typeof sendCard>[0], title: SheetName, text: string, buttons: string[][], caption = '') {
   const count = text.trim().split('\n').filter(Boolean).length;
   const compact =
     ['暂无结果', '账号诊断', '运行诊断', '失效账号预览'].includes(title) ||
@@ -31,7 +31,7 @@ export function sheet(message: Parameters<typeof reply>[0], title: SheetName, te
     (title === '我的换蛋帖' && text === '你当前没有换蛋帖。') ||
     (title === '换蛋事件' && text.startsWith('暂无新匹配'));
 
-  return reply(message, text, compact ? undefined : () => renderSheet(title, text), buttons, caption);
+  return sendCard(message, text, compact ? undefined : () => renderSheet(title, text), buttons, caption);
 }
 export async function pushCard(title: '公告更新' | '收蛋提醒' | '灵感提醒' | '菜园提醒', text: string, mention = false) {
   const lines = text.split('\n');

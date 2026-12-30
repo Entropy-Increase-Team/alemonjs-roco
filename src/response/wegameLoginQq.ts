@@ -39,7 +39,7 @@ export default async () => {
       throw new Error('接口未返回完整二维码信息');
     }
 
-    if (!(await sendLogin(message, 'QQ', qrImage))) return;
+    if (!(await sendLogin(message, 'QQ', qrImage, release.active))) return;
 
     const credential = await waitWeGameLogin(context.userIdentifier, context.userKey, 'qq', frameworkToken, {
       onStatusChange: async status => {

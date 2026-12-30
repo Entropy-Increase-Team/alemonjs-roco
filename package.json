@@ -23,7 +23,7 @@
     "precommit": "lint-staged"
   },
   "dependencies": {
-    "@alemonjs/db": "^0.0.21",
+    "@alemonjs/db": "^0.0.24",
     "axios": "^1.14.0",
     "classnames": "^2.5.1",
     "cron": "^4.4.0",
@@ -36,14 +36,14 @@
   "devDependencies": {
     "lvyjs-plugin-postcss": "^0.2.0",
     "@types/qrcode": "^1.5.6",
-    "@alemonjs/qq-bot": "^2.1.58",
+    "@alemonjs/qq-bot": "^2.1.63",
     "@eslint/js": "^9.14.0",
     "@types/koa-bodyparser": "^4.3.13",
     "@types/koa-router": "^7.4.10",
     "@types/node": "^26.6.5",
     "@types/uuid": "^10.0.0",
     "@types/ws": "8.18.1",
-    "alemonjs": "^2.1.145",
+    "alemonjs": "^2.1.148",
     "cssnano": "^7.0.6",
     "eslint": "^9.14.0",
     "eslint-config-prettier": "^9.1.0",

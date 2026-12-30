@@ -32,7 +32,13 @@
 { "version": "1.0", "files": { "1.png": "文件的64位小写SHA256十六进制值" } }
 ```
 
-安装到运行目录下的 `data/alemonjs-roco/materials`。校验失败会保留原包，已安装图片缺失或损坏时自动回退。检查只校验本地文件，更新和修复会读取源的最新清单。
+已安装素材使用 `@alemonjs/db` 的 FileStore，默认位置为 `data/files/alemonjs-roco/materials`。旧目录 `data/alemonjs-roco/materials` 仍可读取，更新或修复后优先使用新目录。卸载后不再加载旧包，旧目录保留。校验失败会保留原包，已安装图片缺失或损坏时自动回退。检查只校验本地文件，更新和修复会读取源的最新清单。
+
+## 运行数据
+
+运行数据通过 `@alemonjs/db` 存取。沿用原有 Redis 键和 JSON、YAML 格式，优先使用 `getIoRedis()`。Redis 缺键时查文件，读写报错后本插件在本次运行期间改用 `createFileStore('alemonjs-roco')`。设置 `ALEMONJS_RUNTIME_STORE_DRIVER=file` 可直接使用文件。Redis 写入成功时不另存文件。
+
+文件默认保存到 `data/files/alemonjs-roco/runtime-store/`，根目录由框架 `db.filesDir` 控制。找不到对应文件时仍可读取旧目录 `.data/runtime-store/`，后续文件写入使用新目录，旧文件保持原样。两种存储不会自动合并。Redis 故障期间若有文件写入，重启恢复 Redis 前请先核对两边数据，以免旧键遮住较新的文件记录。
 
 ## 配置
 

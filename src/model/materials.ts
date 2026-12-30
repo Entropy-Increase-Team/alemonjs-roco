@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
-import { readFile, writeFile, mkdir, mkdtemp, rename, rm } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
+import { createFileStore } from '@alemonjs/db';
 import { resolve, join } from 'node:path';
 import type { Pet } from './types';
 
 const packs = ['精灵', '高清'];
-const root = () => resolve('data/alemonjs-roco/materials');
+
+type Files = ReturnType<typeof createFileStore>;
 const pending = new Set<string>();
 
 type Manifest = { version: string; files: Record<string, string> };
@@ -43,15 +45,30 @@ async function source(base: string, path: string) {
 
   return Buffer.concat(parts);
 }
-async function current(dir: string) {
-  const data = await readFile(join(dir, 'manifest.json')).catch(err => {
+// Installed files live under the plugin namespace. Only read the previous
+// directory when the pack has never been installed or removed in FileStore.
+async function current(files: Files, pack: string) {
+  const dir = 'materials/' + pack;
+  const active = (await files.exists(dir)) ? dir : dir + '.old';
+  const read = (await files.exists(active))
+    ? (file: string) => files.readFile(active + '/' + file)
+    : (file: string) => readFile(join('data/alemonjs-roco/materials', pack, file));
+  const data = await read('manifest.json').catch(err => {
     if (err.code !== 'ENOENT') throw err;
 
     return null;
   });
 
-  return data ? parse(data) : null;
+  return data ? { ...parse(data), read } : null;
 }
+
+async function clearPack(files: Files, dir: string) {
+  if (!(await files.exists(dir))) return;
+  for (const file of await files.readdir(dir)) {
+    if (/^(manifest\.json|\d{1,6}\.png)$/.test(file)) await files.unlink(dir + '/' + file);
+  }
+}
+
 function valid(bytes: Buffer, hash: string) {
   return bytes.length <= 8388608 && bytes.subarray(0, 8).toString('hex') === '89504e470d0a1a0a' && digest(bytes) === hash;
 }
@@ -59,18 +76,30 @@ export async function manage(action: string, pack: string, base = '') {
   if (!packs.includes(pack)) throw Error('请选择 精灵 或 高清');
   if (pending.has(pack)) throw Error('该素材包正在处理中');
   pending.add(pack);
-  const dir = join(root(), pack);
+  const dir = 'materials/' + pack;
   const backup = dir + '.old';
+  const tmp = dir + '.tmp';
 
   try {
-    if (['安装', '更新', '修复'].includes(action)) await mkdir(root(), { recursive: true });
-    const old = await current(dir).catch(err => {
+    const files = createFileStore('alemonjs-roco');
+
+    // Recover a directory swap interrupted between the two renames.
+    if (await files.exists(backup)) {
+      if (!(await files.exists(dir))) await files.rename(backup, dir);
+      else {
+        await files.rename(backup, tmp);
+        await clearPack(files, tmp);
+      }
+    }
+    const old = await current(files, pack).catch(err => {
       if (['修复', '卸载'].includes(action)) return null;
       throw err;
     });
 
     if (action === '卸载') {
-      await rm(dir, { recursive: true, force: true });
+      await files.mkdir(dir);
+      await clearPack(files, dir);
+      await clearPack(files, tmp);
 
       return pack + '包已卸载';
     }
@@ -81,7 +110,7 @@ export async function manage(action: string, pack: string, base = '') {
 
       for (const [file, hash] of Object.entries(old.files)) {
         if (
-          !(await readFile(join(dir, file)).then(
+          !(await old.read(file).then(
             b => valid(b, hash),
             () => false
           ))
@@ -95,38 +124,32 @@ export async function manage(action: string, pack: string, base = '') {
     if (action === '安装' && old) return pack + '包已安装，请使用更新素材';
     const folder = pack === '精灵' ? 'pets/' : 'hd/';
     const manifest = parse(await source(base, folder + 'manifest.json'));
-    const tmp = await mkdtemp(dir + '.tmp-');
+
+    await clearPack(files, tmp);
 
     try {
       for (const [file, hash] of Object.entries(manifest.files)) {
-        let bytes = await readFile(join(dir, file)).catch(() => null);
+        let bytes = await old?.read(file).catch(() => null);
 
         if (!bytes || !valid(bytes, hash)) bytes = await source(base, folder + file);
         if (!valid(bytes, hash)) throw Error(file + ' 校验失败');
-        await writeFile(join(tmp, file), bytes);
+        await files.writeFile(tmp + '/' + file, bytes);
       }
-      await writeFile(join(tmp, 'manifest.json'), JSON.stringify(manifest));
-      await rm(backup, { recursive: true, force: true });
-      const moved = await rename(dir, backup).then(
-        () => true,
-        err => {
-          if (err.code !== 'ENOENT') throw err;
+      await files.writeFile(tmp + '/manifest.json', JSON.stringify(manifest));
+      const moved = await files.exists(dir);
 
-          return false;
-        }
-      );
-
+      if (moved) await files.rename(dir, backup);
       try {
-        await rename(tmp, dir);
+        await files.rename(tmp, dir);
       } catch (err) {
-        if (moved) await rename(backup, dir);
+        if (moved) await files.rename(backup, dir);
         throw err;
       }
-      if (moved) await rm(backup, { recursive: true, force: true });
+      if (moved) await files.rename(backup, tmp);
 
       return pack + '包' + action + '完成 ' + manifest.version + ' · ' + Object.keys(manifest.files).length + ' 张';
     } finally {
-      await rm(tmp, { recursive: true, force: true });
+      await clearPack(files, tmp);
     }
   } finally {
     pending.delete(pack);
@@ -134,10 +157,10 @@ export async function manage(action: string, pack: string, base = '') {
 }
 export async function withArtwork(pets: Pet[], detail = false) {
   const result = pets.slice();
+  const files = createFileStore('alemonjs-roco');
 
   for (const pack of detail ? packs : ['精灵']) {
-    const dir = join(root(), pack);
-    const manifest = await current(dir).catch(() => null);
+    const manifest = await current(files, pack).catch(() => null);
 
     if (!manifest) continue;
     for (const [index, pet] of result.entries()) {
@@ -145,7 +168,7 @@ export async function withArtwork(pets: Pet[], detail = false) {
       const hash = manifest.files[file];
 
       if (!hash) continue;
-      const bytes = await readFile(join(dir, file)).catch(() => null);
+      const bytes = await manifest.read(file).catch(() => null);
 
       if (bytes && valid(bytes, hash)) result[index] = { ...pet, avatar: 'data:image/png;base64,' + bytes.toString('base64') };
     }

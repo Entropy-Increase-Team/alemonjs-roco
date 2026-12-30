@@ -1,183 +1,105 @@
 import { randomUUID } from 'node:crypto';
-import fs from 'node:fs';
-import { getIoRedis } from '@alemonjs/db';
+import { readFile } from 'node:fs/promises';
+import { createFileStore, getIoRedis } from '@alemonjs/db';
 import { getStoreKeyFormat, type StoreKeyFormat } from '@src/constants/storeKeys';
+import { serialQueue } from './tasks';
 import YAML from 'yaml';
 
-const runtimeStoreRoot = '.data/runtime-store';
-const fallbackDir = runtimeStoreRoot;
-let redisDisabledReason = '';
-let redisFailureLogged = false;
+const fileQueue = serialQueue();
+const openFiles = () => createFileStore('alemonjs-roco');
+let redisDisabled = false;
 
-function getRuntimeStoreFilePath(fileName: string): string {
-  return `${runtimeStoreRoot}/${fileName}`;
+function useRedis() {
+  return !redisDisabled && process.env.ALEMONJS_RUNTIME_STORE_DRIVER !== 'file';
 }
 
-function normalizeText(value: unknown): string {
-  return String(value ?? '').trim();
-}
-
-function disableRedis(reason: unknown): void {
-  if (redisDisabledReason) {
-    return;
-  }
-
-  redisDisabledReason = normalizeText(reason) || 'unknown';
-
-  try {
-    const redis = getIoRedis();
-
-    redis.disconnect();
-  } catch {
-    // ignore disconnect failures during fallback downgrade
-  }
-
-  if (!redisFailureLogged) {
-    logger.warn(`[runtime-store] Redis 不可用，已切换为文件存储：${redisDisabledReason}`);
-    redisFailureLogged = true;
-  }
-}
-
-function probeRedisConnection(): boolean {
-  if (process.env.ALEMONJS_RUNTIME_STORE_DRIVER === 'file') {
-    disableRedis('环境变量指定 file 模式');
-
-    return false;
-  }
-
-  if (redisDisabledReason) {
-    return false;
-  }
-
-  return true;
+function disableRedis(key: string) {
+  if (redisDisabled) return;
+  // getIoRedis() returns a shared client. Only downgrade this plugin.
+  redisDisabled = true;
+  logger.warn(`[runtime-store] Redis 不可用，已切换为文件存储：${key}`);
 }
 
 function inferStoreFormat(key: string, fileName: string): StoreKeyFormat {
-  if (key) {
-    return getStoreKeyFormat(key);
-  }
+  if (key) return getStoreKeyFormat(key);
 
   return fileName.endsWith('.yaml') ? 'yaml' : 'json';
 }
 
-function deserializeStoreValue<T>(content: string, format: StoreKeyFormat, defaultValue: T): T {
+function deserialize<T>(content: string, format: StoreKeyFormat, source: string): T {
   try {
-    if (format === 'yaml') {
-      const parsed = YAML.parse(content);
+    const value = format === 'yaml' ? YAML.parse(content) : JSON.parse(content);
 
-      return (parsed ?? defaultValue) as T;
-    }
-
-    return JSON.parse(content) as T;
+    if (value !== null && value !== undefined) return value as T;
   } catch {
-    return defaultValue;
+    // Parser errors may include credentials. Never log the payload.
   }
+  throw Error('存储数据格式异常，请检查 ' + source);
 }
 
-function serializeStoreValue<T>(value: T, format: StoreKeyFormat): string {
-  return format === 'yaml' ? YAML.stringify(value) : JSON.stringify(value, null, 2);
-}
-
-function readStructuredFile<T>(filePath: string, defaultValue: T, format: StoreKeyFormat): T {
-  if (!fs.existsSync(filePath)) {
-    return defaultValue;
-  }
+async function readFallback(fileName: string): Promise<string | undefined> {
+  const files = openFiles();
 
   try {
-    return deserializeStoreValue(fs.readFileSync(filePath, 'utf8'), format, defaultValue);
-  } catch {
-    return defaultValue;
-  }
-}
-
-function readFallbackFile<T>(key: string, fileName: string, defaultValue: T): T {
-  return readStructuredFile(getRuntimeStoreFilePath(fileName), defaultValue, inferStoreFormat(key, fileName));
-}
-
-function writeFallbackFile<T>(key: string, fileName: string, value: T): void {
-  const filePath = getRuntimeStoreFilePath(fileName);
-
-  fs.mkdirSync(fallbackDir, { recursive: true });
-  const temporary = filePath + '.' + randomUUID() + '.tmp';
-
-  try {
-    fs.writeFileSync(temporary, serializeStoreValue(value, inferStoreFormat(key, fileName)), { encoding: 'utf8', mode: 0o600, flag: 'wx' });
-    fs.renameSync(temporary, filePath);
-  } finally {
-    if (fs.existsSync(temporary)) fs.unlinkSync(temporary);
-  }
-}
-
-async function getRedisValue(key: string): Promise<string | null> {
-  if (redisDisabledReason) {
-    return null;
-  }
-
-  if (!probeRedisConnection()) {
-    return null;
-  }
-
-  try {
-    const redis = getIoRedis();
-
-    return await redis.get(key);
+    return await files.readFile('runtime-store/' + fileName, 'utf8');
   } catch (error) {
-    disableRedis(`${key} ${error instanceof Error ? error.message : error}`);
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
 
-    return null;
+  // The previous directory is outside FileStore's namespace. Read it only on a miss.
+  try {
+    return await readFile('.data/runtime-store/' + fileName, 'utf8');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+
+    return undefined;
   }
 }
 
-async function setRedisValue(key: string, value: string): Promise<boolean> {
-  if (redisDisabledReason) {
-    return false;
-  }
-
-  if (!probeRedisConnection()) {
-    return false;
-  }
+async function writeFallback(fileName: string, payload: string) {
+  const files = openFiles();
+  const path = 'runtime-store/' + fileName;
+  const temporary = path + '.' + randomUUID() + '.tmp';
 
   try {
-    const redis = getIoRedis();
-
-    await redis.set(key, value);
-
-    return true;
+    await files.writeFile(temporary, payload);
+    await files.rename(temporary, path);
   } catch (error) {
-    disableRedis(`${key} ${error instanceof Error ? error.message : error}`);
-
-    return false;
+    await files.unlink(temporary).catch(() => undefined);
+    throw error;
   }
 }
 
 export async function readRuntimeStore<T>(key: string, fileName: string, defaultValue: T): Promise<T> {
-  const redisValue = await getRedisValue(key);
   const format = inferStoreFormat(key, fileName);
 
-  if (redisValue) {
+  if (useRedis()) {
+    let raw: string | null = null;
+
     try {
-      return deserializeStoreValue(redisValue, format, defaultValue);
+      raw = await getIoRedis().get(key);
     } catch {
-      logger.warn(`[runtime-store] Redis 数据格式不合法，改用文件回退：${key}`);
+      disableRedis(key);
     }
+    if (raw !== null) return deserialize<T>(raw, format, key);
   }
 
-  const fallbackValue = readFallbackFile(key, fileName, defaultValue);
+  const raw = await fileQueue(() => readFallback(fileName));
 
-  if (JSON.stringify(fallbackValue) !== JSON.stringify(defaultValue)) {
-    return fallbackValue;
-  }
-
-  return defaultValue;
+  return raw === undefined ? defaultValue : deserialize<T>(raw, format, fileName);
 }
 
 export async function writeRuntimeStore<T>(key: string, fileName: string, value: T): Promise<void> {
-  const payload = serializeStoreValue(value, inferStoreFormat(key, fileName));
-  const stored = await setRedisValue(key, payload);
+  const payload = inferStoreFormat(key, fileName) === 'yaml' ? YAML.stringify(value) : JSON.stringify(value, null, 2);
 
-  if (stored) {
-    return;
+  if (useRedis()) {
+    try {
+      await getIoRedis().set(key, payload);
+
+      return;
+    } catch {
+      disableRedis(key);
+    }
   }
-
-  writeFallbackFile(key, fileName, value);
+  await fileQueue(() => writeFallback(fileName, payload));
 }

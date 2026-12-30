@@ -188,6 +188,7 @@ test('real Expose business flows with isolated backend and persistence', async t
     return result.data;
   };
   try {
+    await app.run(async () => {
     await app.mount({ expose: rocoExpose, responseRouter: router }, {}, 'alemonjs-roco');
     await t.test('主人诊断只公开配置存在性与拒绝状态，不泄露凭据和响应正文', async () => {
       const denied = await call('get_glass_ranking', {}, {user:'denied'});
@@ -326,7 +327,7 @@ test('real Expose business flows with isolated backend and persistence', async t
       assert.equal(success(await call('wait_login', { sessionId: session.sessionId }, { user })).data.state, 'completed');
       assert.equal(success(await call('get_login_session', {}, { user })).data.state, 'completed');
       assert.equal(requests.filter(item => item.user === user && item.path.endsWith('/token')).length, 1);
-      const store = JSON.parse(await readFile('.data/runtime-store/wegame-users.json', 'utf8'));
+      const store = JSON.parse(await readFile('data/files/alemonjs-roco/runtime-store/wegame-users.json', 'utf8'));
       assert.equal(store.users['qq-bot:bot-a:login-user'].lastCredential.role.id, '123');
       assert.equal(success(await call('get_bindings', {}, { user })).data.bindings[0].id, `login-${user}`);
     });
@@ -424,18 +425,18 @@ test('real Expose business flows with isolated backend and persistence', async t
       const rejected = await call('subscribe_merchant', { items: ['999'] }, { group: 'g1' });
       assert.equal(rejected.ok, false);
       assert.equal(rejected.error.code, 'INVALID_INPUT');
-      await assert.rejects(readFile('.data/runtime-store/rocom-merchant-subscriptions.json', 'utf8'), { code: 'ENOENT' });
+      await assert.rejects(readFile('data/files/alemonjs-roco/runtime-store/rocom-merchant-subscriptions.json', 'utf8'), { code: 'ENOENT' });
       const mixed = success(await call('subscribe_merchant', { items: ['1', '999'] }, { group: 'g1' }));
       assert.equal(mixed.status, 'partial');
       assert.deepEqual(mixed.items, ['国王球']);
       assert.deepEqual(mixed.unknownIndexes, ['999']);
-      const stored = JSON.parse(await readFile('.data/runtime-store/rocom-merchant-subscriptions.json', 'utf8'));
+      const stored = JSON.parse(await readFile('data/files/alemonjs-roco/runtime-store/rocom-merchant-subscriptions.json', 'utf8'));
       assert.deepEqual(stored['bot-a:g1'].items, ['国王球']);
       success(await call('subscribe_merchant', { items: ['1'] }, { group: 'g2' }));
       assert.equal((await call('unsubscribe_merchant',{}, {group:'g1',user:'someone-else'})).ok,false);
       assert.equal((await call('subscribe_merchant',{items:['1']}, {group:'g1',user:'someone-else'})).ok,false);
       success(await call('unsubscribe_merchant', {}, { group: 'g1' }));
-      const remaining = JSON.parse(await readFile('.data/runtime-store/rocom-merchant-subscriptions.json', 'utf8'));
+      const remaining = JSON.parse(await readFile('data/files/alemonjs-roco/runtime-store/rocom-merchant-subscriptions.json', 'utf8'));
       assert.equal(remaining['bot-a:g1'], undefined);
       assert.ok(remaining['bot-a:g2']);
     });
@@ -530,6 +531,7 @@ test('real Expose business flows with isolated backend and persistence', async t
       assert.equal(requests.slice(start).filter(x=>x.method==='DELETE').length,0);
       await app.dispatch(app.events.groupMessage({text:'+取消换蛋订阅 s2',userId:'existing-target',messageId:'cancel-specific'}));
       assert.deepEqual(requests.slice(start).filter(x=>x.method==='DELETE').map(x=>x.path.split('/').at(-1)),['s2']);
+    });
     });
   } finally {
     for (const item of [...qrGates.values(), ...statusGates.values()]) item.release();

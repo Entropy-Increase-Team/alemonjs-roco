@@ -104,7 +104,7 @@ async function getRocomMerchantRuntimeSummary(): Promise<ConfigSection> {
   return {
     code: 'rocom-merchant-runtime',
     title: 'rocom 远行商人订阅运行数据',
-    source: `${runtimeSubscriptionStoreKey}（回退：.data/runtime-store/${runtimeSubscriptionStoreFileName}）`,
+    source: `${runtimeSubscriptionStoreKey}（回退：FileStore / runtime-store/${runtimeSubscriptionStoreFileName}）`,
     fields: [
       { field: 'count', label: '订阅数量', help: '当前已保存的群订阅总数' },
       { field: 'sample.bot_id', label: '示例机器人 ID', help: '首条订阅样本的 bot_id' },
@@ -156,7 +156,7 @@ export function getWeGameConfigRegistry(): ConfigSection[] {
     {
       code: 'rocom-merchant-runtime',
       title: 'rocom 远行商人订阅运行数据',
-      source: `${runtimeSubscriptionStoreKey}（回退：.data/runtime-store/${runtimeSubscriptionStoreFileName}）`,
+      source: `${runtimeSubscriptionStoreKey}（回退：FileStore / runtime-store/${runtimeSubscriptionStoreFileName}）`,
       fields: [
         { field: 'count', label: '订阅数量', help: '当前已保存的群订阅总数' },
         { field: 'sample.bot_id', label: '示例机器人 ID', help: '首条订阅样本的 bot_id' },

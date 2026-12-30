@@ -87,22 +87,37 @@ test('独立素材目录、损坏回退、修复、更新失败保留原包、�
   const bytes = await readFile(new URL('../src/assets/img/images/1.png', import.meta.url));
   try {
     process.chdir(dir);
-    await mkdir('pets');
-    await writeFile('pets/1.png', bytes);
-    await writeFile('pets/manifest.json', JSON.stringify({ version: '1', files: { '1.png': createHash('sha256').update(bytes).digest('hex') } }));
-    const avatar = async () => (await withArtwork([{ id: 1, avatar: 'default' }]))[0].avatar;
-    assert.match(await manage('安装', '精灵', dir), /完成/);
-    assert.match(await avatar(), /^data:image/);
-    await writeFile('data/alemonjs-roco/materials/精灵/1.png', 'bad');
-    assert.equal(await avatar(), 'default');
-    assert.match(await manage('检查', '精灵'), /异常/);
-    await manage('修复', '精灵', dir);
-    assert.match(await manage('检查', '精灵'), /通过/);
-    await writeFile('pets/manifest.json', JSON.stringify({ version: '2', files: { '1.png': '0'.repeat(64) } }));
-    await assert.rejects(manage('更新', '精灵', dir), /校验失败/);
-    assert.match(await avatar(), /^data:image/);
-    await manage('卸载', '精灵');
-    assert.equal(await avatar(), 'default');
+    const app = createTestApp();
+    try {
+      await app.run(async () => {
+        await mkdir('pets');
+        await writeFile('pets/1.png', bytes);
+        await writeFile('pets/manifest.json', JSON.stringify({ version: '1', files: { '1.png': createHash('sha256').update(bytes).digest('hex') } }));
+        const avatar = async () => (await withArtwork([{ id: 1, avatar: 'default' }]))[0].avatar;
+        assert.match(await manage('安装', '精灵', dir), /完成/);
+        assert.match(await avatar(), /^data:image/);
+        await writeFile('data/files/alemonjs-roco/materials/精灵/1.png', 'bad');
+        assert.equal(await avatar(), 'default');
+        assert.match(await manage('检查', '精灵'), /异常/);
+        await manage('修复', '精灵', dir);
+        assert.match(await manage('检查', '精灵'), /通过/);
+        await writeFile('pets/manifest.json', JSON.stringify({ version: '2', files: { '1.png': '0'.repeat(64) } }));
+        await assert.rejects(manage('更新', '精灵', dir), /校验失败/);
+        assert.match(await avatar(), /^data:image/);
+        await manage('卸载', '精灵');
+        assert.equal(await avatar(), 'default');
+        await mkdir('data/alemonjs-roco/materials/高清', { recursive: true });
+        await writeFile('data/alemonjs-roco/materials/高清/1.png', bytes);
+        await writeFile('data/alemonjs-roco/materials/高清/manifest.json', JSON.stringify({ version: 'old', files: { '1.png': createHash('sha256').update(bytes).digest('hex') } }));
+        const hd = async () => (await withArtwork([{ id: 1, avatar: 'default' }], true))[0].avatar;
+        assert.match(await hd(), /^data:image/);
+        await manage('卸载', '高清');
+        assert.equal(await hd(), 'default');
+        assert.deepEqual(await readFile('data/alemonjs-roco/materials/高清/1.png'), bytes);
+      });
+    } finally {
+      await app.dispose();
+    }
   } finally {
     process.chdir(cwd);
     await rm(dir, { recursive: true, force: true });

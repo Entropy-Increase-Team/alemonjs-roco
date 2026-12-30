@@ -1,6 +1,6 @@
 {
   "name": "alemonjs-roco",
-  "version": "0.0.20",
+  "version": "0.0.21",
   "description": "mhy-mod",
   "author": "ningmengchongshui",
   "type": "module",
@@ -22,13 +22,11 @@
   },
   "dependencies": {
     "@alemonjs/db": "^0.0.21",
-    "@types/qrcode": "^1.5.6",
     "axios": "^1.14.0",
     "classnames": "^2.5.1",
     "cron": "^4.4.0",
     "dayjs": "^1.11.20",
     "jsxp": "^1.4.0",
-    "lvyjs-plugin-postcss": "^0.2.0",
     "markdown-to-jsx": "^9.7.13",
     "md5": "^2.3.0",
     "qrcode": "^1.5.4"
@@ -54,5 +52,5 @@
     "type": "git",
     "url": "https://github.com/xiuxianjs/alemonjs-roco.git"
   },
-  "gitHead": "523c2007af85314074f2ba38d77e96d2097efaf0"
+  "gitHead": "4765e2b480d8fcfcfa41b7acfd5ddb9f61b81547"
 }

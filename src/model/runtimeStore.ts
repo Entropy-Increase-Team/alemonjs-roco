@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readLegacyRuntime } from './legacyFiles';
 import { createFileStore, getIoRedis } from '@alemonjs/db';
 import { getStoreKeyFormat, type StoreKeyFormat } from '@src/constants/storeKeys';
 import { serialQueue } from './tasks';
@@ -48,7 +48,7 @@ async function readFallback(fileName: string): Promise<string | undefined> {
 
   // The previous directory is outside FileStore's namespace. Read it only on a miss.
   try {
-    return await readFile('.data/runtime-store/' + fileName, 'utf8');
+    return await readLegacyRuntime(fileName);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
 

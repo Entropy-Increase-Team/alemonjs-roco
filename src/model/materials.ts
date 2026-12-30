@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
+import { readLegacyPack, readLegacySource } from './legacyFiles';
 import { createFileStore } from '@alemonjs/db';
-import { resolve, join } from 'node:path';
 import type { Pet } from './types';
 
 const packs = ['精灵', '高清'];
@@ -28,9 +27,16 @@ function parse(bytes: Buffer): Manifest {
 
   return m;
 }
-async function source(base: string, path: string) {
+async function source(files: Files, base: string, path: string) {
   if (!base) throw Error('请先配置 alemonjs-roco.material_source');
-  if (!base.startsWith('https://')) return readFile(resolve(base, path));
+  if (base.startsWith('store:')) {
+    const dir = base.slice(6).replace(/\/$/, '');
+
+    if (!dir) throw Error('请设置 FileStore 素材源目录');
+
+    return files.readFile(dir + '/' + path);
+  }
+  if (!base.startsWith('https://')) return readLegacySource(base, path);
   const res = await fetch(base.replace(/\/$/, '') + '/' + path, { redirect: 'error', signal: AbortSignal.timeout(20000) });
 
   if (!res.ok || !res.body) throw Error('素材下载失败 HTTP ' + res.status);
@@ -50,9 +56,7 @@ async function source(base: string, path: string) {
 async function current(files: Files, pack: string) {
   const dir = 'materials/' + pack;
   const active = (await files.exists(dir)) ? dir : dir + '.old';
-  const read = (await files.exists(active))
-    ? (file: string) => files.readFile(active + '/' + file)
-    : (file: string) => readFile(join('data/alemonjs-roco/materials', pack, file));
+  const read = (await files.exists(active)) ? (file: string) => files.readFile(active + '/' + file) : (file: string) => readLegacyPack(pack, file);
   const data = await read('manifest.json').catch(err => {
     if (err.code !== 'ENOENT') throw err;
 
@@ -123,7 +127,7 @@ export async function manage(action: string, pack: string, base = '') {
     if (!['安装', '更新', '修复'].includes(action)) throw Error('未知操作');
     if (action === '安装' && old) return pack + '包已安装，请使用更新素材';
     const folder = pack === '精灵' ? 'pets/' : 'hd/';
-    const manifest = parse(await source(base, folder + 'manifest.json'));
+    const manifest = parse(await source(files, base, folder + 'manifest.json'));
 
     await clearPack(files, tmp);
 
@@ -131,7 +135,7 @@ export async function manage(action: string, pack: string, base = '') {
       for (const [file, hash] of Object.entries(manifest.files)) {
         let bytes = await old?.read(file).catch(() => null);
 
-        if (!bytes || !valid(bytes, hash)) bytes = await source(base, folder + file);
+        if (!bytes || !valid(bytes, hash)) bytes = await source(files, base, folder + file);
         if (!valid(bytes, hash)) throw Error(file + ' 校验失败');
         await files.writeFile(tmp + '/' + file, bytes);
       }

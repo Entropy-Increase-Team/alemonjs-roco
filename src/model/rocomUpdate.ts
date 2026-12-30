@@ -1,6 +1,5 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,6 +16,13 @@ function getModuleRoot(): string {
   }
 
   return path.resolve(here, '..', '..');
+}
+
+async function requireRepositoryRoot() {
+  // Refuse nested plugin folders so updates never target a parent repository.
+  const result = await execModuleGit(['rev-parse', '--is-inside-work-tree', '--show-prefix']).catch(() => null);
+
+  if (result?.stdout.trim() !== 'true') throw new Error('当前插件目录不是 Git 仓库，无法更新。');
 }
 
 function normalizeExecOutput(value = ''): string {
@@ -89,11 +95,7 @@ export async function updateModule(): Promise<UpdateResult> {
   updating = true;
 
   try {
-    const moduleRoot = getModuleRoot();
-
-    if (!fs.existsSync(path.join(moduleRoot, '.git'))) {
-      throw new Error('当前插件目录不是 Git 仓库，无法更新。');
-    }
+    await requireRepositoryRoot();
 
     const branch = await getGitBranch();
     const beforeHead = await getGitHead();
@@ -141,11 +143,7 @@ export async function forceUpdateModule(): Promise<UpdateResult> {
   updating = true;
 
   try {
-    const moduleRoot = getModuleRoot();
-
-    if (!fs.existsSync(path.join(moduleRoot, '.git'))) {
-      throw new Error('当前插件目录不是 Git 仓库，无法更新。');
-    }
+    await requireRepositoryRoot();
 
     const branch = await getGitBranch();
     const beforeHead = await getGitHead();

@@ -1,3 +1,4 @@
+import { createFileStore } from '@alemonjs/db';
 import { catalog } from '../lib/data/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -99,7 +100,11 @@ test('独立素材目录、损坏回退、修复、更新失败保留原包、�
         await writeFile('data/files/alemonjs-roco/materials/精灵/1.png', 'bad');
         assert.equal(await avatar(), 'default');
         assert.match(await manage('检查', '精灵'), /异常/);
-        await manage('修复', '精灵', dir);
+        const files = createFileStore('alemonjs-roco');
+        await files.writeFile('imports/pets/1.png', bytes);
+        await files.writeFile('imports/pets/manifest.json', await readFile('pets/manifest.json'));
+        await assert.rejects(manage('更新', '精灵', 'store:../outside'));
+        await manage('修复', '精灵', 'store:imports');
         assert.match(await manage('检查', '精灵'), /通过/);
         await writeFile('pets/manifest.json', JSON.stringify({ version: '2', files: { '1.png': '0'.repeat(64) } }));
         await assert.rejects(manage('更新', '精灵', dir), /校验失败/);

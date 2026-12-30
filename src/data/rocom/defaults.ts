@@ -1,7 +1,6 @@
-import rocomDefaultConfig from './config_default.yaml';
-import rocomHelpDefaultConfig from './rocom_help_default.yaml';
+import rocomDefaultConfig from './config_default';
+import rocomHelpDefaultConfig from './rocom_help_default.json';
 import { storeKeys } from '@src/constants/storeKeys';
-import { parseImportedYamlResource } from '@src/model/simpleYaml';
 
 type RocomHelpGroup = {
   group: string;
@@ -54,7 +53,7 @@ function normalizeRocomHelpGroups(input: unknown): RocomHelpGroup[] {
     .filter((group): group is RocomHelpGroup => Boolean(group));
 }
 
-export const rocomDefaultConfigData = parseImportedYamlResource<Record<string, unknown>>(rocomDefaultConfig);
+export const rocomDefaultConfigData: Record<string, unknown> = rocomDefaultConfig;
 
 export const rocomModuleMeta = {
   code: 'rocom',
@@ -110,9 +109,9 @@ export const rocomModuleMeta = {
   }
 } as const;
 
-const rocomHelpYamlGroups = normalizeRocomHelpGroups(parseImportedYamlResource(rocomHelpDefaultConfig));
+const rocomHelpGroups = normalizeRocomHelpGroups(rocomHelpDefaultConfig);
 
-export const rocomHelpDefaultGroups = rocomHelpYamlGroups.map(group => ({
+export const rocomHelpDefaultGroups = rocomHelpGroups.map(group => ({
   groupTitle: group.group,
   menuItems: group.list.map(item => ({
     cmd: item.title,

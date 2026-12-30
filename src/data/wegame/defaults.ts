@@ -1,6 +1,5 @@
-import wegameDefaultConfig from './wgconfig_default.yaml';
-import wegameHelpDefaultConfig from './help_default.yaml';
-import { parseImportedYamlResource } from '@src/model/simpleYaml';
+import wegameDefaultConfig from './wgconfig_default';
+import wegameHelpDefaultConfig from './help_default.json';
 
-export const wegameDefaultConfigData = parseImportedYamlResource<Record<string, unknown>>(wegameDefaultConfig);
-export const wegameHelpDefaultConfigData = parseImportedYamlResource<Record<string, unknown>>(wegameHelpDefaultConfig);
+export const wegameDefaultConfigData: Record<string, unknown> = wegameDefaultConfig;
+export const wegameHelpDefaultConfigData: Record<string, unknown> = wegameHelpDefaultConfig;

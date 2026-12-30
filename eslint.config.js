@@ -4,6 +4,9 @@ import react from 'eslint-plugin-react';
 import globals from 'globals';
 import ts from 'typescript-eslint';
 
+const nativeFiles = ['fs', 'fs/promises', 'node:fs', 'node:fs/promises'];
+const fileMessage = '静态资源请直接 import，运行时文件请使用 @alemonjs/db 的 createFileStore。';
+
 /** @type {import('eslint').Linter.FlatConfig[]} */
 export default [
   // 忽略不需要检查的文件和目录
@@ -208,6 +211,20 @@ export default [
   {
     ...ts.configs.disableTypeChecked,
     files: ['**/*.{js,mjs,cjs}']
+  },
+  {
+    files: ['src/**/*.{ts,tsx,js}'],
+    ignores: ['src/model/legacyFiles.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['fs', 'fs/*', 'node:fs', 'node:fs/*'], message: fileMessage }] }],
+      'no-restricted-syntax': [
+        'error',
+        ...nativeFiles.map(name => ({
+          selector: `ImportExpression[source.value="${name}"], CallExpression[callee.name="require"][arguments.0.value="${name}"]`,
+          message: fileMessage
+        }))
+      ]
+    }
   },
   // Keep this last: custom style rules above must not re-enable rules that
   // conflict with the formatter used by the pre-commit hook.

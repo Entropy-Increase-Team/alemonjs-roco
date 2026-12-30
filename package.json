@@ -24,18 +24,18 @@
   },
   "dependencies": {
     "@alemonjs/db": "^0.0.21",
-    "@types/qrcode": "^1.5.6",
     "axios": "^1.14.0",
     "classnames": "^2.5.1",
     "cron": "^4.4.0",
     "dayjs": "^1.11.20",
     "jsxp": "^1.4.0",
-    "lvyjs-plugin-postcss": "^0.2.0",
     "markdown-to-jsx": "^9.7.13",
     "md5": "^2.3.0",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
+    "lvyjs-plugin-postcss": "^0.2.0",
+    "@types/qrcode": "^1.5.6",
     "@alemonjs/qq-bot": "^2.1.58",
     "@eslint/js": "^9.14.0",
     "@types/koa-bodyparser": "^4.3.13",
@@ -52,7 +52,6 @@
     "eslint-plugin-unused-imports": "^4.1.4",
     "globals": "^16.2.0",
     "husky": "^9.1.7",
-    "jsxp": "^1.4.0",
     "lint-staged": "^16.1.5",
     "lvyjs": "^0.4.0",
     "prettier": "^3.5.3",

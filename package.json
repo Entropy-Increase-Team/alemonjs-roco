@@ -1,7 +1,7 @@
 {
   "name": "alemonjs-roco",
   "version": "1.0.0-rc.1",
-  "description": "mhy-mod",
+  "description": "洛克王国",
   "author": "ningmengchongshui",
   "type": "module",
   "main": "./lib/index.js",

@@ -1,6 +1,6 @@
 {
   "name": "alemonjs-roco",
-  "version": "0.0.19",
+  "version": "0.0.20",
   "description": "mhy-mod",
   "author": "ningmengchongshui",
   "type": "module",
@@ -54,5 +54,5 @@
     "type": "git",
     "url": "https://github.com/xiuxianjs/alemonjs-roco.git"
   },
-  "gitHead": "211339cc710b6af687f974dd46351db41fa6b171"
+  "gitHead": "523c2007af85314074f2ba38d77e96d2097efaf0"
 }

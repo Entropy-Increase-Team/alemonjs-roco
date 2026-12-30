@@ -4,9 +4,9 @@ help_group:
   - group: '扫码登录'
     list:
       - title: '/wgqq登录'
-        desc: '使用 QQ 登录 WeGame'
+        desc: '私聊使用 QQ 扫码登录'
       - title: '/wgwx登录'
-        desc: '使用微信登录 WeGame'
+        desc: '私聊使用微信扫码登录'
   - group: '账号管理'
     list:
       - title: '/wg账号列表'
@@ -16,7 +16,7 @@ help_group:
       - title: '/wg切换账号 1'
         desc: '将绑定序号 1 设为默认账号'
       - title: '/wg删除账号 1'
-        desc: '解除绑定序号 1 的账号，请先核对序号'
+        desc: '核对绑定序号，60 秒内确认删除'
   - group: '帮助与模块'
     list:
       - title: '/wg模块'

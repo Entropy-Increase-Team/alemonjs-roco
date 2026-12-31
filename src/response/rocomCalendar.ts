@@ -5,7 +5,7 @@ import RocomActivityCalendarCard from '@src/img/views/RocomActivityCalendarCard'
 import { buildActivityCalendarCardData, buildActivityCalendarText, fetchActivitiesInfo } from '@src/model/rocomActivities';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async () => {
   const [event] = useEvent({

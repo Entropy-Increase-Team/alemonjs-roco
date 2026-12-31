@@ -2,7 +2,7 @@ import { useEvent, useRoute, useMessage } from 'alemonjs';
 import { reply } from '@src/model/reply';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { shinyReport, archiveId } from '@src/model/shiny';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 import ShinyCard from '@src/img/views/ShinyCard';
 export default async () => {
   const [event] = useEvent({ selects: ['private.message.create', 'message.create', 'interaction.create', 'private.interaction.create'] });

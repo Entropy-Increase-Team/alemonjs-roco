@@ -5,7 +5,7 @@ import { buildRocomProfileCardData, buildRocomProfileText, getRocomProfile } fro
 import RocomProfileCard from '@src/img/views/RocomProfileCard';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async () => {
   const [event] = useEvent({

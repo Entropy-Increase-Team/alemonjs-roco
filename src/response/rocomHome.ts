@@ -6,7 +6,7 @@ import { buildRocomHomeCardData, buildRocomHomeText, getRocomHome } from '@src/m
 import RocomHomeCard from '@src/img/views/RocomHomeCard';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage, useRoute } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async () => {
   const [event] = useEvent({

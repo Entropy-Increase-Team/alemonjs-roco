@@ -4,7 +4,7 @@ import RocomBreedingPairCard from '@src/img/views/RocomBreedingPairCard';
 import RocomBreedingWantCard from '@src/img/views/RocomBreedingWantCard';
 import { getRocomBreedingQuery, getRocomBreedingResult } from '@src/model/rocomEggs';
 import { Format, useMessage, useRoute } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async () => {
   const [route] = useRoute();

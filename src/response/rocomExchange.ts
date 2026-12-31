@@ -5,7 +5,7 @@ import { buildRocomExchangeText, getRocomExchangeHall } from '@src/model/rocomEx
 import RocomExchangeCard from '@src/img/views/RocomExchangeCard';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage, useRoute } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async () => {
   const [event] = useEvent({

@@ -5,7 +5,7 @@ import { reply } from '@src/model/reply';
 import RocomEggSizeCard from '@src/img/views/RocomEggSizeCard';
 import { buildRocomSizeCardData, buildRocomSizeText, getRocomSizeQuery } from '@src/model/rocomExtraQuery';
 import { Format, useMessage, useRoute } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async () => {
   const [route] = useRoute();

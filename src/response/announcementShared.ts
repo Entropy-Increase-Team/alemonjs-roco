@@ -3,7 +3,7 @@ import { originalArticle, CATEGORY_TAG_MAP, fetchAnnouncementDetail, fetchAnnoun
 import AnnouncementCard from '@src/img/views/AnnouncementCard';
 import AnnouncementDetailCard, { newsPages } from '@src/img/views/AnnouncementDetailCard';
 import { reply } from '@src/model/reply';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 const snapshots = new Map<string, { ids: number[]; expires: number }>();
 

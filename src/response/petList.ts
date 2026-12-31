@@ -5,7 +5,7 @@ import { allElements } from '@src/data/config';
 import { catalog, filterPetsByElement } from '@src/data/index';
 import PetListCard from '@src/img/views/PetListCard';
 import { useMessage, useRoute } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async () => {
   const [route] = useRoute();

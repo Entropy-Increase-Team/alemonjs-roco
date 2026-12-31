@@ -3,7 +3,7 @@ import { reply, waiting } from '@src/model/reply';
 import { panel } from '@src/model/panel';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import PanelCard from '@src/img/views/PanelCard';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 export default async () => {
   const [event] = useEvent({ selects: ['private.message.create', 'message.create', 'interaction.create', 'private.interaction.create'] });
   const [message] = useMessage();

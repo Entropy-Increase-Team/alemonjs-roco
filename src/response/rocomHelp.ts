@@ -2,7 +2,7 @@ import { reply } from '@src/model/reply';
 import Help from '@src/img/views/Help';
 import { guide } from '@src/model/guide';
 import { useMessage, type EventsEnum } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async (e: EventsEnum) => {
   const [message] = useMessage();

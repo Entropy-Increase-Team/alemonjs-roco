@@ -3,7 +3,7 @@ import { reply } from '@src/model/reply';
 import WeGameHelpCard from '@src/img/views/WeGameHelp';
 import { buildWeGameHelpText, getWeGameHelpCardData } from '@src/model/wegame';
 import { useMessage } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async () => {
   const [message] = useMessage();

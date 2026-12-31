@@ -5,7 +5,7 @@ import RocomLineupCard from '@src/img/views/RocomLineupCard';
 import { buildRocomLineupListText, getRocomLineupList } from '@src/model/rocomLineup';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage, useRoute } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async () => {
   const [event] = useEvent({

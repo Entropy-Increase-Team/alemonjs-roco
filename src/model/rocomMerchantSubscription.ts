@@ -15,7 +15,7 @@ import { describeMerchantItems, getMerchantCatalog, resolveMerchantSelection } f
 import { readRuntimeStore, writeRuntimeStore } from '@src/model/runtimeStore';
 import { readRocomConfig } from '@src/model/wegameResource';
 import { Format } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 type MerchantSubscription = {
   key: string;

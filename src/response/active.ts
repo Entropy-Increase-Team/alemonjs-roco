@@ -4,7 +4,7 @@ import ActiveDate from '@src/img/views/ActiveDate';
 import { buildActivityCalendarCardData, buildActivityCalendarText, fetchActivitiesInfo } from '@src/model/rocomActivities';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { useEvent, useMessage } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 export default async () => {
   const [message] = useMessage();
   const [event] = useEvent({ selects: ['private.message.create', 'message.create', 'interaction.create', 'private.interaction.create'] });

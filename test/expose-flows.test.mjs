@@ -1,5 +1,5 @@
 import router from '../lib/router.js';
-import { Playwright } from 'jsxp';
+import { BrowserManager } from 'jsxp';
 import {recordRealtimePrices, merchantHistory, merchantHistoryPage, lookupLoggedPrice} from '../lib/model/rocomMerchantRealtime.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -471,7 +471,7 @@ test('real Expose business flows with isolated backend and persistence', async t
     });
     await t.test('聊天路由的查询卡片单气泡发送并附快捷按钮', async t => {
       let html = '';
-      t.mock.method(Playwright.prototype, 'render', async value => {html = value;return Buffer.from('mock-card');});
+      t.mock.method(BrowserManager.prototype, 'render', async value => {html = value;return Buffer.from('mock-card');});
       app.actions.on('media.resource.capabilities', () => [{code:4000,message:'unsupported'}]);
       for (const [text,title,cmd,userId='fixture-'+encodeURIComponent(text)] of [
         ['+账号诊断','账号诊断','账号帮助'],

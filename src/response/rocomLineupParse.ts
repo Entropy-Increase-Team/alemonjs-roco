@@ -5,7 +5,7 @@ import RocomShareCodeTeamCard from '@src/img/views/RocomShareCodeTeamCard';
 import { getShareCodeBaseUrl, normalizeShareCodeTeam, parseRocomShareCode } from '@src/model/rocomShareCode';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage, useRoute } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async () => {
   const [event] = useEvent({

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestApp } from 'alemonjs/testing';
-import { Playwright } from 'jsxp';
+import { BrowserManager } from 'jsxp';
 import router from '../lib/router.js';
 import { catalog, findPetByName, petCandidates } from '../lib/data/index.js';
 import { species, speciesName } from '../lib/data/species.js';
@@ -26,7 +26,7 @@ test('按名称和数据源编号核对每条精灵记录', () => {
 test('群聊和私聊渲染失败、图片拒发回退文字', async t => {
   const app = createTestApp();
   let fail = false;
-  t.mock.method(Playwright.prototype, 'render', async () => {
+  t.mock.method(BrowserManager.prototype, 'render', async () => {
     if (fail) throw Error('render');
     return Buffer.from('image');
   });
@@ -50,7 +50,7 @@ test('群聊和私聊渲染失败、图片拒发回退文字', async t => {
   }
 });
 test('公告按用户与列表快照获取，长文续页无丢字', async t => {
-  t.mock.method(Playwright.prototype, 'render', async () => false);
+  t.mock.method(BrowserManager.prototype, 'render', async () => false);
   let id = 12;
   const reads = [];
   const body = '中文🌟'.repeat(1100) + '\n第二段\n'.repeat(45);
@@ -117,7 +117,7 @@ test('轮询防重入、写入按顺序执行且失败后可继续', async () =>
 test('精灵技能详情翻页和查蛋按钮使用同一个资料编号', async t => {
   const app = createTestApp();
   let html = '';
-  t.mock.method(Playwright.prototype, 'render', async content => {
+  t.mock.method(BrowserManager.prototype, 'render', async content => {
     html = content;
     return Buffer.from('image');
   });

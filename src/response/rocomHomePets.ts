@@ -5,7 +5,7 @@ import RocomHomePetDetailCard from '@src/img/views/RocomHomePetDetailCard';
 import { getRocomHomePetDetail, getRocomHomePets } from '@src/model/rocomHomePets';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage, useRoute } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async () => {
   const [event] = useEvent({

@@ -6,7 +6,7 @@ import RocomEggCandidatesCard from '@src/img/views/RocomEggCandidatesCard';
 import RocomEggCard from '@src/img/views/RocomEggCard';
 import { buildRocomEggCandidatesCardData, buildRocomEggCardData, buildRocomEggQueryText, getRocomEggQuery } from '@src/model/rocomEggs';
 import { useMessage, useRoute } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async () => {
   const [route] = useRoute();

@@ -4,7 +4,7 @@ import { withArtwork } from '@src/model/materials';
 import { petCandidates } from '@src/data/index';
 import PetDetailCard from '@src/img/views/PetDetailCard';
 import { type EventsEnum, useMessage, useRoute } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async (event: EventsEnum) => {
   const [route] = useRoute();

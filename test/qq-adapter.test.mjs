@@ -1,4 +1,4 @@
-import { Playwright } from 'jsxp';
+import { BrowserManager } from 'jsxp';
 import test, { after } from 'node:test';
 import { createTestApp } from 'alemonjs/testing';
 import { createAxiosInstance } from '../node_modules/@alemonjs/qq-bot/lib/sdk/instance.js';
@@ -63,7 +63,7 @@ for (const [scope, dispatch] of [
 
 test('主动提醒保留订阅键，QQ 群和私聊按各自地址投递，失败只补发未确认会话', async t => {
   const cards = [];
-  t.mock.method(Playwright.prototype, 'render', async html => {
+  t.mock.method(BrowserManager.prototype, 'render', async html => {
     cards.push(html);
     return Buffer.from('news');
   });

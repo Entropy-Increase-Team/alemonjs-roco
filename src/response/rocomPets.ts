@@ -5,7 +5,7 @@ import { buildRocomPetListText, getRocomPetList } from '@src/model/rocomPets';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage, useRoute } from 'alemonjs';
 import RocomPetPackageCard from '@src/img/views/RocomPetPackageCard';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async () => {
   const [event] = useEvent({

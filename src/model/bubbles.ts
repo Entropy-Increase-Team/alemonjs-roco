@@ -1,6 +1,6 @@
 import ReminderCard from '@src/img/views/ReminderCard';
 import NoticeCard, { type SheetName } from '@src/img/views/NoticeCard';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 import { Format } from 'alemonjs';
 import { sendCard, validImage, definitelyRejected } from './reply';
 

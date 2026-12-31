@@ -6,7 +6,7 @@ import RocomMerchantTodayCard from '@src/img/views/RocomMerchantTodayCard';
 import { buildRocomMerchantTodayCardData, fetchRocomMerchantMergedInfo } from '@src/model/rocomMerchantRealtime';
 import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { Format, useEvent, useMessage } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async () => {
   const [event] = useEvent({

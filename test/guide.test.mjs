@@ -6,7 +6,7 @@ import { mkdtemp, mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { Playwright } from 'jsxp';
+import { BrowserManager } from 'jsxp';
 import router from '../lib/router.js';
 import { guide } from '../lib/model/guide.js';
 import { manage, withArtwork } from '../lib/model/materials.js';
@@ -15,7 +15,7 @@ test('分类导航、精灵别名和主人限制', async t => {
   const a = createTestApp();
   a.actions.on('media.resource.capabilities', () => [{ code: 4000, message: 'unsupported' }]);
   let html = '';
-  t.mock.method(Playwright.prototype, 'render', async content => {
+  t.mock.method(BrowserManager.prototype, 'render', async content => {
     html = content;
     return Buffer.from('test-image');
   });
@@ -158,7 +158,7 @@ test('二维码、账号、换蛋与推送卡片保留标题，超长或渲染�
   const { default: QRCode } = await import('qrcode');
   let html = '',
     fail = false;
-  t.mock.method(Playwright.prototype, 'render', async content => {
+  t.mock.method(BrowserManager.prototype, 'render', async content => {
     html = content;
     if (fail) throw Error('render');
     return Buffer.from('test-image');
@@ -196,7 +196,7 @@ test('二维码、账号、换蛋与推送卡片保留标题，超长或渲染�
 test('主动卡片仅在明确未送达且订阅仍有效时回退，保留按钮和提及', async t => {
   const { pushCard } = await import('../lib/model/bubbles.js');
   const { dispatchBubble } = await import('../lib/model/reply.js');
-  t.mock.method(Playwright.prototype, 'render', async () => Buffer.from('mock-image'));
+  t.mock.method(BrowserManager.prototype, 'render', async () => Buffer.from('mock-image'));
   const rejected = { code: 4000, media: { stage: 'upload' } };
   const unsupported = { code: 4000, media: { rejectedBeforeDelivery: true, reason: 'MESSAGE_COMBINATION_UNSUPPORTED' } };
   const deliver = await pushCard('收蛋提醒', '可收取 3 枚蛋', true);
@@ -226,7 +226,7 @@ test('二维码渲染失败保留扫码提示，明确拒收时只给重试入�
   const { sendLogin } = await import('../lib/response/wegameResponseShared.js');
   const { default: QRCode } = await import('qrcode');
   const source = await QRCode.toDataURL('test');
-  t.mock.method(Playwright.prototype, 'render', async () => { throw Error('render'); });
+  t.mock.method(BrowserManager.prototype, 'render', async () => { throw Error('render'); });
   for (const receipt of [true, undefined, { code: 4000, media: { stage: 'upload' } }]) {
     const calls = [];
     const result = await sendLogin({send: async ({format}) => {
@@ -261,7 +261,7 @@ test('图文成功只附可复制内容，失败回退一次，重复按钮合�
 test('公告提醒卡片移除网址及操作指令，正文保留唯一原文链接', async t => {
   const { pushCard } = await import('../lib/model/bubbles.js');
   let html = '';
-  t.mock.method(Playwright.prototype, 'render', async value => {html = value; return Buffer.from('image');});
+  t.mock.method(BrowserManager.prototype, 'render', async value => {html = value; return Buffer.from('image');});
   const url = 'https://rocom.qq.com/web202507/sub/detail.html?newsid=23';
   const send = await pushCard('公告更新', '王国公告\n新活动\n'+url+'\n/洛克公告 ID23');
   assert.ok(html.includes('新活动') && !html.includes(url) && !html.includes('/洛克公告 ID23'));

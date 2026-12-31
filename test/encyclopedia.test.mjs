@@ -5,14 +5,14 @@ import { weeklyNotice, originalArticle } from '../lib/data/announcement.js';
 import { newsPages } from '../lib/img/views/AnnouncementDetailCard.js';
 import { announce } from '../lib/response/announcementShared.js';
 import { createTestApp } from 'alemonjs/testing';
-import { Playwright } from 'jsxp';
+import { BrowserManager } from 'jsxp';
 import router from '../lib/router.js';
 
 test('本地百科分类与分页按钮可以直接执行', async t => {
   const app = createTestApp();
   let html = '';
   app.actions.on('media.resource.capabilities', () => [{ code: 4000, message: 'unsupported' }]);
-  t.mock.method(Playwright.prototype, 'render', async content => {
+  t.mock.method(BrowserManager.prototype, 'render', async content => {
     html = content;
     return Buffer.from('image');
   });

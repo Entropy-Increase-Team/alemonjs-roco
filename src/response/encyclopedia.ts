@@ -1,7 +1,7 @@
 import { encyclopedia } from '@src/model/encyclopedia';
 import { reply, waiting } from '@src/model/reply';
 import { useRoute, useMessage } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 import EncyclopediaCard from '@src/img/views/EncyclopediaCard';
 export default async () => {
   const [route] = useRoute();

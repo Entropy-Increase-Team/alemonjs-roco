@@ -5,7 +5,7 @@ import WeGameBindingListCard from '@src/img/views/WeGameBindingListCard';
 import { buildBindingsText, buildWeGameBindingListCardData, getSavedCredential, getWeGameBindings, getWeGameUserContext } from '@src/model/wegameAccount';
 import { buildTextFormat } from '@src/response/wegameResponseShared';
 import { useEvent, useMessage, useRoute } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async () => {
   const [event] = useEvent({

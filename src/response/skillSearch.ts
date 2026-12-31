@@ -3,7 +3,7 @@ import { reply } from '@src/model/reply';
 import { searchSkill } from '@src/data/index';
 import SkillWikiCard from '@src/img/views/SkillWikiCard';
 import { useMessage, useRoute } from 'alemonjs';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 
 export default async () => {
   const [route] = useRoute();

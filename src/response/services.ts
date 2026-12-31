@@ -4,7 +4,7 @@ import { getWeGameUserContext } from '@src/model/wegameAccount';
 import { reply, waiting } from '@src/model/reply';
 import { serviceQuery } from '@src/model/services';
 import ServiceCard from '@src/img/views/ServiceCard';
-import { renderComponentIsHtmlToBuffer } from 'jsxp';
+import { renderComponentIsHtmlToBuffer } from '@src/model/renderCard';
 export default async (e: EventsEnum) => {
   const [event] = useEvent({ selects: ['private.message.create', 'message.create', 'interaction.create', 'private.interaction.create'] });
   const [route] = useRoute();

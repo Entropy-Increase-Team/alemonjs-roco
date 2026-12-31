@@ -15,6 +15,7 @@
     "./package": "./package.json"
   },
   "scripts": {
+    "release": "npx --yes --package=alemonjs@2.1.154 alemonc publish --no-tag",
     "dev": "npx lvy app.ts",
     "app": "node index.js",
     "view": "npx lvy app.ts --jsxp",

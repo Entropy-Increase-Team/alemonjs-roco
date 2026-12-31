@@ -1,6 +1,6 @@
 {
   "name": "alemonjs-roco",
-  "version": "0.0.24",
+  "version": "0.0.25",
   "description": "洛克王国",
   "author": "ningmengchongshui",
   "type": "module",
@@ -62,5 +62,5 @@
     "react": "^19.2.5",
     "yaml": "^2.8.3"
   },
-  "gitHead": "a76c41952b4e8215b3e8c73205ae207b71fc8045"
+  "gitHead": "1aed0b18920cac860c97f9a3041a323c1e530678"
 }

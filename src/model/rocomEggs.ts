@@ -486,7 +486,7 @@ export async function getRocomEggQuery(rawText: string) {
   }
 
   if (!parsed.name) {
-    throw new Error('格式：#洛克查蛋 <精灵名> 或 +查蛋 <身高cm> <体重kg>');
+    throw new Error('格式：/洛克查蛋 <精灵名> 或 /洛克查蛋 <身高cm> <体重kg>');
   }
 
   const result = searchPet(parsed.name);
@@ -543,7 +543,7 @@ export function buildRocomEggCardData(result: { pet: PetData; compatiblePets: Pe
     totalStats: getTotalStats(pet),
     totalCompatible: String(result.compatiblePets.length),
     isUndiscovered,
-    commandHint: '#洛克查蛋 <精灵名> / +查蛋 <精灵名>',
+    commandHint: '/洛克查蛋 <精灵名> / /洛克查蛋 <精灵名>',
     copyright: 'WeGame-plugin · RoCom',
     sections: groups
       .filter(item => item !== 1)
@@ -579,7 +579,7 @@ export function buildRocomEggCandidatesCardData(keyword: string, candidates: Pet
     keyword,
     count: String(candidates.length),
     candidates: candidates.slice(0, 20).map(formatCandidateCard),
-    commandHint: '发送 #洛克查蛋 <精确名称> 或 +查蛋 <精确名称> 继续查询',
+    commandHint: '发送 /洛克查蛋 <精确名称> 或 /洛克查蛋 <精确名称> 继续查询',
     copyright: 'WeGame-plugin · RoCom'
   };
 }
@@ -604,7 +604,7 @@ export function buildRocomBreedingWantCardData(target: PetData): RocomBreedingWa
     isUndiscovered: groups.includes(1),
     totalFathers: fathers.length,
     fathers: fathers.slice(0, 20).map(formatCandidateCard),
-    commandHint: '发送 #洛克配种 <父体> <母体> 或 +配种 <父体> <母体> 判断能否配种',
+    commandHint: '发送 /洛克配种 <父体> <母体> 或 /洛克配种 <父体> <母体> 判断能否配种',
     copyright: 'WeGame-plugin · RoCom'
   };
 }
@@ -682,7 +682,7 @@ export function getRocomBreedingQuery(rawText: string): string {
   const raw = normalizeText(rawText);
 
   if (!raw) {
-    throw new Error('格式：#洛克配种 <精灵名> 或 +配种 <父体> <母体>');
+    throw new Error('格式：/洛克配种 <精灵名> 或 /洛克配种 <父体> <母体>');
   }
 
   const names = raw.split(/\s+/u).filter(Boolean);
@@ -772,7 +772,7 @@ export function getRocomBreedingResult(
   const raw = normalizeText(rawText);
 
   if (!raw) {
-    throw new Error('格式：#洛克配种 <精灵名> 或 +配种 <父体> <母体>');
+    throw new Error('格式：/洛克配种 <精灵名> 或 /洛克配种 <父体> <母体>');
   }
 
   const names = raw.split(/\s+/u).filter(Boolean);
@@ -858,7 +858,7 @@ export function getRocomBreedingResult(
       hatchLabel: formatEggHatch(breeding.hatch_data),
       weightLabel: formatRange(breeding.weight_low, breeding.weight_high, ' g'),
       heightLabel: formatRange(breeding.height_low, breeding.height_high, ' cm'),
-      commandHint: '默认前父后母，孵蛋结果跟随后者；也可发送 #洛克配种 <精灵名> 查看目标方案',
+      commandHint: '默认前父后母，孵蛋结果跟随后者；也可发送 /洛克配种 <精灵名> 查看目标方案',
       copyright: 'WeGame-plugin · RoCom'
     }
   };

@@ -27,7 +27,7 @@ export default async () => {
     if (!Number.isInteger(page) || page < 1 || page > total) throw new Error('商品目录共 ' + total + ' 页');
     const lines = [
       `远行商人商品列表（共 ${catalog.length} 件）· ${page}/${total} 页`,
-      '订阅写法：+订阅远行商人 1 3 5，也可以用商品名',
+      '订阅写法：/洛克订阅远行商人 1 3 5，也可以用商品名',
       '',
       ...catalog.slice((page - 1) * 24, page * 24).map(item => `${item.index}. ${item.name}`),
       '',

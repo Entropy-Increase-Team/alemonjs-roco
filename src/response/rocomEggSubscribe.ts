@@ -19,7 +19,7 @@ export default async () => {
     const filters = parseSubscribeFilters(route.rawArgs.join(' '));
 
     if (Object.keys(filters).length === 0) {
-      throw new Error('格式：+订阅换蛋 想要:上岸蛙 补充:固执\n支持的筛选键：想要、我有、补充、学号、搜索');
+      throw new Error('格式：/洛克订阅换蛋 想要:上岸蛙 补充:固执\n支持的筛选键：想要、我有、补充、学号、搜索');
     }
 
     const context = getWeGameUserContext(event);

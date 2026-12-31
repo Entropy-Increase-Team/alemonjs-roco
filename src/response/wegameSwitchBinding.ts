@@ -26,11 +26,11 @@ export default async () => {
       throw new Error('当前还没有已绑定的 WeGame 账号');
     }
 
-    const index = extractAccountIndex(String(route.param('index') ?? ''), '#wg切换账号 <序号>');
+    const index = extractAccountIndex(String(route.param('index') ?? ''), '/wg切换账号 <序号>');
     const target = bindings[index - 1];
 
     if (!target) {
-      throw new Error('未找到对应账号，请先发送 #wg账号列表 查看序号');
+      throw new Error('未找到对应账号，请先发送 /wg账号列表 查看序号');
     }
 
     if (target.isPrimary) {

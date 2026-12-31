@@ -36,7 +36,7 @@ export default async () => {
 
     await reply(
       message,
-      ['WeGame 绑定列表', '', buildBindingsText(bindings), '', '切换：#wg切换账号 <序号>', '删除：#wg删除账号 <序号>'].join('\n'),
+      ['WeGame 绑定列表', '', buildBindingsText(bindings), '', '切换：/wg切换账号 <序号>', '删除：/wg删除账号 <序号>'].join('\n'),
       () =>
         renderComponentIsHtmlToBuffer(WeGameBindingListCard, {
           data: buildWeGameBindingListCardData(bindings)

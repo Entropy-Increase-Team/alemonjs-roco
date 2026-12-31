@@ -22,7 +22,7 @@ export default async () => {
 
   try {
     if (!shareCode) {
-      throw new Error('格式：+阵容解析 <阵容码>');
+      throw new Error('格式：/洛克阵容解析 <阵容码>');
     }
 
     const context = getWeGameUserContext(event);

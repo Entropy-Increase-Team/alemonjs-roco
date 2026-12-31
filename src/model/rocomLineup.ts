@@ -73,7 +73,7 @@ function parseLineupId(rawText: string): string {
   const lineupId = normalizeText(rawText);
 
   if (!lineupId) {
-    throw new Error('格式：+查看阵容 <阵容码>');
+    throw new Error('格式：/洛克查看阵容 <阵容码>');
   }
 
   return lineupId;
@@ -170,7 +170,7 @@ export function buildRocomLineupListText(payload: { category: string; pageNo: nu
     lines.push('');
   });
 
-  lines.push('详情：+查看阵容 <阵容码>');
+  lines.push('详情：/洛克查看阵容 <阵容码>');
 
   return lines.join('\n').trim();
 }

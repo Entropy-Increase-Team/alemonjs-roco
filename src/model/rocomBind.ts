@@ -17,7 +17,7 @@ export function parseBindUidArgs(rawArgs: string): string {
   const uid = normalizeText(rawArgs);
 
   if (!uid) {
-    throw new Error('格式：+绑定UID <UID>\nUID 即角色资料中的 role.id');
+    throw new Error('格式：/洛克绑定UID <UID>\nUID 即角色资料中的 role.id');
   }
 
   if (!/^\d+$/u.test(uid)) {

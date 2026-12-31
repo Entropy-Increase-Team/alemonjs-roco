@@ -600,7 +600,7 @@ export function buildRocomProfileCardData(payload: {
     colorfulSpriteCount: toDisplayText(collection.colorful_sprite_count, '0'),
     fashionCollectionCount: toDisplayText(collection.fashion_collection_count, '0'),
     itemCount: toDisplayText(collection.item_count, '0'),
-    collectionHint: '输入“+精灵列表”查看精灵总览',
+    collectionHint: '输入“/洛克精灵列表”查看精灵总览',
     hasBattleData,
     tierBadgeUrl: normalizeRemoteUrl(battleOverview.tier_icon_url ?? latestBattle?.tier_url),
     totalMatch: toDisplayText(battleOverview.total_match, '0'),
@@ -656,7 +656,7 @@ export async function searchRocomPlayer(context: WeGameContext, rawArgs = '') {
   }
 
   if (!uid) {
-    throw new Error('未提供 UID，且当前没有可用的已绑定洛克角色。请先发送 +账号列表 或 +uid <UID>');
+    throw new Error('未提供 UID，且当前没有可用的已绑定洛克角色。请先发送 /洛克账号列表 或 /洛克uid <UID>');
   }
 
   const params = await buildRuntimeScopedParams(context.userIdentifier);

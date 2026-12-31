@@ -1,7 +1,7 @@
 import { rocomModuleMeta } from '@src/data/rocom/defaults';
 import { wegameHelpDefaultConfigData } from '@src/data/wegame/defaults';
 
-const WEGAME_PREFIX = '#wg';
+const WEGAME_PREFIX = '/wg';
 const WEGAME_HELP_PREFIX = '/wg';
 
 type WeGameModuleMeta = {
@@ -46,7 +46,7 @@ function formatHelpCommand(command = ''): string {
     return WEGAME_HELP_PREFIX;
   }
 
-  return text.replace(/^#wg/u, WEGAME_HELP_PREFIX);
+  return text.replace(/^\/wg/u, WEGAME_HELP_PREFIX);
 }
 
 function getBuiltinWeGameModules(): InstalledWeGameModule[] {

@@ -21,7 +21,7 @@ export default async () => {
 
   try {
     if (!targetUid) {
-      throw new Error('格式：+家园状态 <UID>  查询家园蛋状态');
+      throw new Error('格式：/洛克家园状态 <UID>  查询家园蛋状态');
     }
 
     const context = getWeGameUserContext(event);

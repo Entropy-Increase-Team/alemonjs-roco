@@ -12,7 +12,7 @@ import { guide } from '../lib/model/guide.js';
 import { manage, withArtwork } from '../lib/model/materials.js';
 import { createTestApp } from 'alemonjs/testing';
 test('分类导航、精灵别名和主人限制', async t => {
-  const a = createTestApp();
+  const a = createTestApp({ config: { processor: { repeated_user_time: 0 } } });
   a.actions.on('media.resource.capabilities', () => [{ code: 4000, message: 'unsupported' }]);
   let html = '';
   t.mock.method(BrowserManager.prototype, 'render', async content => {
@@ -21,8 +21,9 @@ test('分类导航、精灵别名和主人限制', async t => {
   });
   try {
     await a.mount({ responseRouter: router });
+    let serial = 0;
     const send = async text => {
-      const r = await a.dispatch(a.events.groupMessage({ text, userId: text, messageId: text }));
+      const r = await a.dispatch(a.events.groupMessage({ text, userId: text, messageId: String(++serial) }));
       assert.deepEqual(r.errors, []);
       assert.equal(r.messages.length, 1, text);
       return r.messages[0];
@@ -33,17 +34,25 @@ test('分类导航、精灵别名和主人限制', async t => {
     const more=first.commands.find(x=>x.endsWith('第2组'));
     assert.ok(more);
     assert.ok((await send(more)).commands.includes('/洛克宠物 幻'));
-    const home = await send('+帮助');
+    for (const prefix of ['#', '＃', '!', '！', '／', '+', '*', '¥', '￥', '']) {
+      for (const key of ['洛克帮助', '帮助']) {
+        const text = prefix + key;
+        const result = await a.dispatch(a.events.groupMessage({ text, userId: text, messageId: String(++serial) }));
+        assert.deepEqual(result.errors, []);
+        assert.deepEqual(result.messages, [], text);
+      }
+    }
+    const home = await send('/洛克帮助');
     assert.deepEqual(home.commands.slice(0, 6), ['/洛克档案', '/洛克家园', '/洛克日历', '/洛克战绩', '/洛克精灵列表', '/洛克今日远行商人']);
     assert.equal(home.commands.length, 13);
     for (const command of home.commands) assert.ok(html.includes(command), command);
     for (const cmd of home.commands.slice(6)) assert.ok((await send(cmd)).commands.includes('/洛克帮助'), cmd);
     for (const [cmd, action] of [
-      ['+账号帮助', '/wgqq登录'],
-      ['+精灵帮助', '/洛克查蛋'],
-      ['+图鉴帮助', '/洛克图鉴'],
-      ['+管理帮助', '/洛克素材'],
-      ['+订阅帮助', '/洛克提醒列表']
+      ['/洛克账号帮助', '/wgqq登录'],
+      ['/洛克精灵帮助', '/洛克查蛋'],
+      ['/洛克图鉴帮助', '/洛克图鉴'],
+      ['/洛克管理帮助', '/洛克素材'],
+      ['/洛克订阅帮助', '/洛克提醒列表']
     ]) {
       const res = await send(cmd);
       assert.ok(
@@ -61,7 +70,7 @@ test('分类导航、精灵别名和主人限制', async t => {
       assert.ok(res.commands.length > 0, cmd);
       if (title === '暂无结果') assert.ok(!html && res.text.includes('未找到')); else assert.ok(html.includes(title), cmd);
     }
-    for (const cmd of ['/火花技能', '/洛克图鉴 迪莫', '＃迪莫图鉴']) {
+    for (const cmd of ['/火花技能', '/洛克图鉴 迪莫', '/迪莫图鉴']) {
       assert.ok(
         (await send(cmd)).commands.some(c => c.startsWith('/洛克查蛋 ')),
         cmd

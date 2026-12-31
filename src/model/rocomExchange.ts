@@ -90,7 +90,7 @@ function parseExchangeArgs(text: string): { pageNo: number; refresh: boolean } {
       continue;
     }
 
-    throw new Error('格式：+交换大厅 [页码] [刷新]');
+    throw new Error('格式：/洛克交换大厅 [页码] [刷新]');
   }
 
   if (pageNo < 1 || pageNo > 50) {
@@ -158,7 +158,7 @@ export async function getRocomExchangeHall(context: WeGameContext, rawArgs = '')
     totalPages: Math.max(1, toNumber(payload.total_pages, 1)),
     refresh: args.refresh,
     filterLabel: args.refresh ? '强制刷新' : '默认筛选',
-    commandHint: '+交换大厅 <页码> [刷新]',
+    commandHint: '/洛克交换大厅 <页码> [刷新]',
     posters: posters.map(item => normalizePoster(item))
   } satisfies ExchangeHallResult;
 }

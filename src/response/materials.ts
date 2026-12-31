@@ -11,7 +11,7 @@ export default async (e: EventsEnum) => {
   const reply = (text: string) => send(message, text, undefined, nav('管理帮助'));
 
   if (!event.IsMaster) return reply('仅机器人主人可以管理洛克素材');
-  const match = event.MessageText?.trim().match(/^[/＃#]?洛克(安装|更新|修复|检查|卸载)?素材\s*(精灵|高清|全部)?(?:\s+(确认[\da-f]{8}))?$/);
+  const match = event.MessageText?.trim().match(/^\/洛克(安装|更新|修复|检查|卸载)?素材\s*(精灵|高清|全部)?(?:\s+(确认[\da-f]{8}))?$/);
 
   if (!match) return reply('例如 /洛克安装素材 精灵');
   const action = match[1] ?? '';

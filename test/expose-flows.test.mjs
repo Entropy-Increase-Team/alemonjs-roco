@@ -474,19 +474,19 @@ test('real Expose business flows with isolated backend and persistence', async t
       t.mock.method(BrowserManager.prototype, 'render', async value => {html = value;return Buffer.from('mock-card');});
       app.actions.on('media.resource.capabilities', () => [{code:4000,message:'unsupported'}]);
       for (const [text,title,cmd,userId='fixture-'+encodeURIComponent(text)] of [
-        ['+账号诊断','账号诊断','账号帮助'],
-        ['+商人历史','商人历史','商人商品'],
-        ['+商人订阅详情','商人订阅','商人历史'],
-        ['+商人商品','商人商品','商人历史'],
-        ['+我的家园订阅','家园订阅','提醒列表'],
-        ['+提醒列表','提醒列表','订阅帮助'],
-        ['+我的换蛋订阅','换蛋订阅','换蛋广场'],
-        ['+我的换蛋帖','我的换蛋帖','换蛋广场'],
-        ['+换蛋广场 1','换蛋广场','我的换蛋帖','alice'],
-        ['+运行诊断','运行诊断','管理帮助','local-admin'],
+        ['/洛克账号诊断','账号诊断','账号帮助'],
+        ['/洛克商人历史','商人历史','商人商品'],
+        ['/洛克商人订阅详情','商人订阅','商人历史'],
+        ['/洛克商人商品','商人商品','商人历史'],
+        ['/洛克我的家园订阅','家园订阅','提醒列表'],
+        ['/洛克提醒列表','提醒列表','订阅帮助'],
+        ['/洛克我的换蛋订阅','换蛋订阅','换蛋广场'],
+        ['/洛克我的换蛋帖','我的换蛋帖','换蛋广场'],
+        ['/洛克换蛋广场 1','换蛋广场','我的换蛋帖','alice'],
+        ['/洛克运行诊断','运行诊断','管理帮助','local-admin'],
         ['/洛克素材','素材管理','检查素材','asset-admin'],
-        ['+uid 437023912','玩家名片','家园 437023912'],
-        ['+家园状态 123456','家园状态','家园 123456']
+        ['/洛克uid 437023912','玩家名片','家园 437023912'],
+        ['/洛克家园状态 123456','家园状态','家园 123456']
       ]) {
         html = '';
         const result = await app.dispatch(app.events.groupMessage({text,userId,platform:'qq-bot',groupId:'g2',botId:'bot-a',messageId:text}));
@@ -524,12 +524,12 @@ test('real Expose business flows with isolated backend and persistence', async t
       const done=await remove(confirm,'remove-confirm');
       assert.equal(bindings.get('confirm-user').length,0,done.messages[0]?.text);
       const start=requests.length;
-      const bulk=await app.dispatch(app.events.groupMessage({text:'+取消换蛋订阅',userId:'bulk',groupId:'g1',messageId:'bulk'}));
+      const bulk=await app.dispatch(app.events.groupMessage({text:'/洛克取消换蛋订阅',userId:'bulk',groupId:'g1',messageId:'bulk'}));
       assert.match(bulk.messages[0].text,/60 秒/);
       assert.ok(bulk.messages[0].commands.some(cmd=>cmd.includes('确认')));
-      await app.dispatch(app.events.groupMessage({text:'+取消换蛋订阅 不存在',userId:'invalid-target',messageId:'cancel-missing'}));
+      await app.dispatch(app.events.groupMessage({text:'/洛克取消换蛋订阅 不存在',userId:'invalid-target',messageId:'cancel-missing'}));
       assert.equal(requests.slice(start).filter(x=>x.method==='DELETE').length,0);
-      await app.dispatch(app.events.groupMessage({text:'+取消换蛋订阅 s2',userId:'existing-target',messageId:'cancel-specific'}));
+      await app.dispatch(app.events.groupMessage({text:'/洛克取消换蛋订阅 s2',userId:'existing-target',messageId:'cancel-specific'}));
       assert.deepEqual(requests.slice(start).filter(x=>x.method==='DELETE').map(x=>x.path.split('/').at(-1)),['s2']);
     });
     });

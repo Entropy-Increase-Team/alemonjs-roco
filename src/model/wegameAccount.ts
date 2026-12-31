@@ -762,7 +762,7 @@ export function buildWeGameBindingListCardData(bindings: WeGameBinding[]): WeGam
       badges: buildBindingBadges(binding)
     })),
     emptyText: '',
-    tip: '切换：#wg切换账号 <序号>    删除：#wg删除账号 <序号>',
+    tip: '切换：/wg切换账号 <序号>    删除：/wg删除账号 <序号>',
     copyright: 'alemonjs-roco · WeGame'
   };
 }
@@ -799,7 +799,7 @@ export function buildWeGameLoginSuccessText(binding: WeGameBinding | null, crede
     lines.push(`角色ID：${roleId}`);
   }
 
-  lines.push('可发送 #wg账号列表 查看已绑定账号。');
+  lines.push('可发送 /wg账号列表 查看已绑定账号。');
 
   return lines.join('\n');
 }

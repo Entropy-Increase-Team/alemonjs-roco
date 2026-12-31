@@ -96,11 +96,8 @@ export async function guide(topic: string) {
 
   for (const group of data.categories) {
     for (const entry of group.items) {
-      if (['+帮助', '#roco帮助', '#wg模块下载 rocom', '#wg更新'].includes(entry.title)) continue;
-      const cmd = entry.title
-        .replace(/^\+/, '/洛克')
-        .replace(/^#roco/, '/洛克')
-        .replace(/^#wg/, '/wg');
+      if (['/洛克帮助', '/wg模块下载 rocom', '/wg更新'].includes(entry.title)) continue;
+      const cmd = entry.title;
 
       add(classify(cmd), item(cmd, entry.desc));
     }
@@ -124,7 +121,7 @@ export async function guide(topic: string) {
       : topic
         ? '/洛克帮助 返回首页  ·  /洛克完整帮助 查看全部'
         : '首次使用请私聊发送 /洛克账号帮助';
-  data.footerBrand = '支持 /、#、＃ 前缀，原有 + 快捷指令仍可使用';
+  data.footerBrand = '指令以 / 开头，例如 /洛克帮助';
   data.categories = categories;
   const text = [data.title, data.subtitle, ...categories.map(g => [g.title, ...g.items.map(i => i.title + '  ' + i.desc)].join('\n')), data.footerBrand].join(
     '\n\n'

@@ -19,7 +19,7 @@ export default async () => {
     const postId = String(route.rawArgs ?? '').trim();
 
     if (!postId) {
-      throw new Error('格式：+关闭换蛋帖 <帖子ID>');
+      throw new Error('格式：/洛克关闭换蛋帖 <帖子ID>');
     }
 
     const context = getWeGameUserContext(event);

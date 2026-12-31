@@ -31,7 +31,7 @@ export function getRocomCommandPrefixes(): string[] {
 }
 
 function buildRocoMainHelpSubtitle(): string {
-  return '支持前缀：+ / #roco / #洛克 / #洛克王国';
+  return '支持前缀：/roco、/洛克、/洛克王国';
 }
 
 function normalizeMenuGroups(groups: Array<Record<string, unknown>>): RocomHelpGroup[] {
@@ -201,9 +201,9 @@ export async function getWeGameHelpCardData() {
 
   return {
     title: 'WeGame 帮助',
-    subtitle: '默认前缀：#wg',
+    subtitle: '默认前缀：/wg',
     prefixTitle: '支持前缀',
-    prefixText: '#wg',
+    prefixText: '/wg',
     footerBrand: 'ALemonJS & WeGame Roco Kingdom Plugin',
     footerNote: 'ALemonJS & WeGame Roco Kingdom Plugin',
     categories: toHelpCardCategories(picked)

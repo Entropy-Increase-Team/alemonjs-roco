@@ -13,7 +13,7 @@ export default async (event: EventsEnum) => {
   const input = String(
     route.param('keyword') ??
       event.MessageText?.trim()
-        .replace(/^[/#＃]/, '')
+        .replace(/^\//, '')
         .replace(/(图鉴|技能)$/, '') ??
       ''
   ).trim();

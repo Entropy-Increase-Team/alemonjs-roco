@@ -197,7 +197,7 @@ function normalizeBattlePets(petInfoList: unknown): Array<{ name: string; icon: 
 }
 
 export async function getRocomHome(context: WeGameContext, rawArgs = '') {
-  const uid = await resolveRocomUid(context, rawArgs, '未提供 UID，且当前没有可用的已绑定洛克角色。请先发送 +账号列表 或 +家园 <UID>');
+  const uid = await resolveRocomUid(context, rawArgs, '未提供 UID，且当前没有可用的已绑定洛克角色。请先发送 /洛克账号列表 或 /洛克家园 <UID>');
 
   const payload = await requestWeGame<Record<string, unknown>>('/api/v1/games/rocom/ingame/home/info', {
     method: 'GET',
@@ -822,7 +822,7 @@ export function buildRocomRecordCardData(payload: { pageNo: number; battles: Arr
       'finish' in payload && payload.finish
         ? `第 ${'currentPage' in payload ? Number(payload.currentPage) || payload.pageNo : payload.pageNo} 页 / 共 ${'currentPage' in payload ? Number(payload.currentPage) || payload.pageNo : payload.pageNo} 页`
         : `第 ${'currentPage' in payload ? Number(payload.currentPage) || payload.pageNo : payload.pageNo} 页 / 可继续翻页`,
-    footerCommandHint: '用 “+战绩 <页数>” 进行翻页',
+    footerCommandHint: '用 “/洛克战绩 <页数>” 进行翻页',
     battles: payload.battles.map(battle => {
       const result = getBattleResult(battle.result);
       const formatted = formatDateTime(battle.battle_time);
@@ -849,7 +849,7 @@ export function parseRocomSizeArgs(rawText: string): { diameter: string; weight:
   const tokens = raw.split(/\s+/u).filter(Boolean);
 
   if (tokens.length !== 2) {
-    throw new Error('格式：+尺寸查询 <直径米> <重量千克>');
+    throw new Error('格式：/洛克尺寸查询 <直径米> <重量千克>');
   }
 
   return {
@@ -977,7 +977,7 @@ export function buildRocomSizeCardData(result: { args: { diameter: string; weigh
     hasResults: perfectMatches.length > 0 || rangeMatches.length > 0,
     perfectMatches,
     rangeMatches,
-    commandHint: '发送 +查蛋 <精灵名> 查看详细蛋组信息',
+    commandHint: '发送 /洛克查蛋 <精灵名> 查看详细蛋组信息',
     copyright: 'WeGame-plugin · RoCom'
   };
 }

@@ -86,7 +86,7 @@ export type UpdateResult = {
   lines: string[];
 };
 
-/** +更新：git pull --ff-only，更新后由 alemonjs 重启生效 */
+/** /洛克更新：git pull --ff-only，更新后由 alemonjs 重启生效 */
 export async function updateModule(): Promise<UpdateResult> {
   if (updating) {
     throw new Error('当前已有更新任务进行中，请稍后再试。');
@@ -134,7 +134,7 @@ export async function updateModule(): Promise<UpdateResult> {
   }
 }
 
-/** +强制更新：fetch + reset --hard 到远程分支 */
+/** /洛克强制更新：fetch + reset --hard 到远程分支 */
 export async function forceUpdateModule(): Promise<UpdateResult> {
   if (updating) {
     throw new Error('当前已有更新任务进行中，请稍后再试。');

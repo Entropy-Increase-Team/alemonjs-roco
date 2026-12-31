@@ -15,7 +15,7 @@ export default async () => {
   const skillName = input.replace(/\s+第\d+页$/, '');
 
   if (!skillName) {
-    await sheet(message, '暂无结果', '[洛克王国] 请输入技能名，例如: #洛克技能 闪光冲击', [fill('重新查询', '/洛克技能'), ...nav('宠物', '图鉴帮助')]);
+    await sheet(message, '暂无结果', '[洛克王国] 请输入技能名，例如: /洛克技能 闪光冲击', [fill('重新查询', '/洛克技能'), ...nav('宠物', '图鉴帮助')]);
 
     return;
   }

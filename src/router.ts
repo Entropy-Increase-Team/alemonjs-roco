@@ -6,55 +6,10 @@ const router = Router.create({
   events: ['private.message.create', 'message.create', 'interaction.create', 'private.interaction.create']
 });
 
-const rocoQuickGroup = router.group({
-  routeText: {
-    prefixes: ['+'],
-    stripPrefix: true
-  },
-  keyPolicy: {
-    maxWords: 1
-  }
-});
-
-rocoQuickGroup.use(['帮助', 'help'], () => import('@src/response/rocomHelp'));
-rocoQuickGroup.use(['账号列表'], () => import('@src/response/rocomAccounts'));
-rocoQuickGroup.use(['档案'], () => import('@src/response/rocomProfile'));
-rocoQuickGroup.use(['uid', 'UID'], () => import('@src/response/rocomSearch'));
-rocoQuickGroup.use(['家园', 'home', '刷新家园', 'rehome'], () => import('@src/response/rocomHome'));
-rocoQuickGroup.use(['家园精灵', '家园详情', 'homepets', 'homepet', 'homeinfo'], () => import('@src/response/rocomHomePets'));
-rocoQuickGroup.use(['大赛战绩', '战绩'], () => import('@src/response/rocomRecord'));
-rocoQuickGroup.use(['精灵列表'], () => import('@src/response/rocomPets'));
-rocoQuickGroup.use(['阵容解析', '解析阵容', '分享码解析'], () => import('@src/response/rocomLineupParse'));
-rocoQuickGroup.use(['查看阵容', '阵容详情'], () => import('@src/response/rocomLineupDetail'));
-rocoQuickGroup.use(['阵容'], () => import('@src/response/rocomLineupList'));
-rocoQuickGroup.use(['交换大厅', '大厅'], () => import('@src/response/rocomExchange'));
-rocoQuickGroup.use(['今日远行商人', '今日旅行商人'], () => import('@src/response/rocomMerchantToday'));
-rocoQuickGroup.use(['商人商品', '商人道具', '商人商品列表'], () => import('@src/response/rocomMerchantCatalog'));
-rocoQuickGroup.use(['换蛋审核', '换蛋事件', '我的换蛋订阅', '商人订阅详情'], () => import('@src/response/subscriptionStatus'));
-rocoQuickGroup.use(['订阅远行商人', '订阅旅行商人'], () => import('@src/response/rocomMerchantSubscribe'));
-rocoQuickGroup.use(['取消订阅远行商人', '取消订阅旅行商人'], () => import('@src/response/rocomMerchantUnsubscribe'));
-rocoQuickGroup.use(['尺寸查询', '精灵尺寸'], () => import('@src/response/rocomSize'));
-rocoQuickGroup.use(['远行商人', '旅行商人', '商人信息'], () => import('@src/response/rocomMerchant'));
-rocoQuickGroup.use(['日历', '活动日历'], () => import('@src/response/rocomCalendar'));
-rocoQuickGroup.use(['强制更新'], () => import('@src/response/rocomUpdateForce'));
-rocoQuickGroup.use(['更新'], () => import('@src/response/rocomUpdate'));
-rocoQuickGroup.use(['查蛋', '精灵查蛋'], () => import('@src/response/rocomEggQuery'));
-rocoQuickGroup.use(['配种'], () => import('@src/response/rocomBreeding'));
-rocoQuickGroup.use(['绑定UID'], () => import('@src/response/rocomBindUid'));
-rocoQuickGroup.use(['换蛋广场', '蛋广场'], () => import('@src/response/rocomEggExchangeList'));
-rocoQuickGroup.use(['发布换蛋帖'], () => import('@src/response/rocomEggExchangePost'));
-rocoQuickGroup.use(['我的换蛋帖'], () => import('@src/response/rocomEggExchangeMine'));
-rocoQuickGroup.use(['关闭换蛋帖'], () => import('@src/response/rocomEggExchangeClose'));
-rocoQuickGroup.use(['订阅换蛋'], () => import('@src/response/rocomEggSubscribe'));
-rocoQuickGroup.use(['取消换蛋订阅'], () => import('@src/response/rocomEggUnsubscribe'));
-rocoQuickGroup.use(['订阅家园'], () => import('@src/response/rocomHomeSubscribe'));
-rocoQuickGroup.use(['取消订阅家园'], () => import('@src/response/rocomHomeUnsubscribe'));
-rocoQuickGroup.use(['家园状态'], () => import('@src/response/rocomHomeStatus'));
-rocoQuickGroup.use(['我的家园订阅'], () => import('@src/response/rocomHomeSubscriptionList'));
-
 const baseGroup = router.group({
   routeText: {
-    prefixes: ['/', '#', '＃'],
+    prefixes: ['/'],
+    allowBare: false,
     stripPrefix: true
   },
   keyPolicy: {
@@ -64,7 +19,6 @@ const baseGroup = router.group({
 
 const helpKeys = Object.keys(topics).map(topic => topic + '帮助');
 
-rocoQuickGroup.use(helpKeys, () => import('@src/response/rocomHelp'));
 baseGroup.use(
   helpKeys.flatMap(key => ['洛克' + key, 'roco' + key, '洛克王国' + key]),
   () => import('@src/response/rocomHelp')
@@ -196,7 +150,7 @@ baseGroup.use(
   {
     path: 'roco图鉴',
     schema: {
-      usage: '#洛克图鉴 <宠物名>',
+      usage: '/洛克图鉴 <宠物名>',
       args: [{ name: 'keyword', rules: [{ required: true, type: 'rest' }] }]
     }
   },
@@ -206,7 +160,7 @@ baseGroup.use(
   {
     path: '洛克图鉴',
     schema: {
-      usage: '#洛克图鉴 <宠物名>',
+      usage: '/洛克图鉴 <宠物名>',
       args: [{ name: 'keyword', rules: [{ required: true, type: 'rest' }] }]
     }
   },
@@ -216,7 +170,7 @@ baseGroup.use(
   {
     path: '洛克王国图鉴',
     schema: {
-      usage: '#洛克图鉴 <宠物名>',
+      usage: '/洛克图鉴 <宠物名>',
       args: [{ name: 'keyword', rules: [{ required: true, type: 'rest' }] }]
     }
   },
@@ -226,7 +180,7 @@ baseGroup.use(
   {
     path: 'roco查询',
     schema: {
-      usage: '#洛克查询 <宠物名>',
+      usage: '/洛克查询 <宠物名>',
       args: [{ name: 'keyword', rules: [{ required: true, type: 'rest' }] }]
     }
   },
@@ -236,7 +190,7 @@ baseGroup.use(
   {
     path: '洛克查询',
     schema: {
-      usage: '#洛克查询 <宠物名>',
+      usage: '/洛克查询 <宠物名>',
       args: [{ name: 'keyword', rules: [{ required: true, type: 'rest' }] }]
     }
   },
@@ -246,7 +200,7 @@ baseGroup.use(
   {
     path: '洛克王国查询',
     schema: {
-      usage: '#洛克查询 <宠物名>',
+      usage: '/洛克查询 <宠物名>',
       args: [{ name: 'keyword', rules: [{ required: true, type: 'rest' }] }]
     }
   },
@@ -256,7 +210,7 @@ baseGroup.use(
   {
     path: 'rococw',
     schema: {
-      usage: '#洛克cw <宠物名>',
+      usage: '/洛克cw <宠物名>',
       args: [{ name: 'keyword', rules: [{ required: true, type: 'rest' }] }]
     }
   },
@@ -266,7 +220,7 @@ baseGroup.use(
   {
     path: '洛克cw',
     schema: {
-      usage: '#洛克cw <宠物名>',
+      usage: '/洛克cw <宠物名>',
       args: [{ name: 'keyword', rules: [{ required: true, type: 'rest' }] }]
     }
   },
@@ -276,7 +230,7 @@ baseGroup.use(
   {
     path: '洛克王国cw',
     schema: {
-      usage: '#洛克cw <宠物名>',
+      usage: '/洛克cw <宠物名>',
       args: [{ name: 'keyword', rules: [{ required: true, type: 'rest' }] }]
     }
   },
@@ -303,7 +257,7 @@ baseGroup.use(
   {
     path: 'roco技能',
     schema: {
-      usage: '#洛克技能 <技能名>',
+      usage: '/洛克技能 <技能名>',
       args: [{ name: 'keyword', rules: [{ required: true, type: 'rest' }] }]
     }
   },
@@ -313,7 +267,7 @@ baseGroup.use(
   {
     path: '洛克技能',
     schema: {
-      usage: '#洛克技能 <技能名>',
+      usage: '/洛克技能 <技能名>',
       args: [{ name: 'keyword', rules: [{ required: true, type: 'rest' }] }]
     }
   },
@@ -323,7 +277,7 @@ baseGroup.use(
   {
     path: '洛克王国技能',
     schema: {
-      usage: '#洛克技能 <技能名>',
+      usage: '/洛克技能 <技能名>',
       args: [{ name: 'keyword', rules: [{ required: true, type: 'rest' }] }]
     }
   },
@@ -333,7 +287,7 @@ baseGroup.use(
   {
     path: 'rocojn',
     schema: {
-      usage: '#洛克jn <技能名>',
+      usage: '/洛克jn <技能名>',
       args: [{ name: 'keyword', rules: [{ required: true, type: 'rest' }] }]
     }
   },
@@ -343,7 +297,7 @@ baseGroup.use(
   {
     path: '洛克jn',
     schema: {
-      usage: '#洛克jn <技能名>',
+      usage: '/洛克jn <技能名>',
       args: [{ name: 'keyword', rules: [{ required: true, type: 'rest' }] }]
     }
   },
@@ -353,18 +307,16 @@ baseGroup.use(
   {
     path: '洛克王国jn',
     schema: {
-      usage: '#洛克jn <技能名>',
+      usage: '/洛克jn <技能名>',
       args: [{ name: 'keyword', rules: [{ required: true, type: 'rest' }] }]
     }
   },
   () => import('@src/response/skillSearch')
 );
 baseGroup.use(['roco活动', '洛克活动', '洛克王国活动', 'rocohdrl', '洛克hdrl', '洛克王国hdrl'], () => import('@src/response/active'));
-rocoQuickGroup.use(['赛季异色', '异色'], () => import('@src/response/shiny'));
 baseGroup.use(['洛克赛季异色', '洛克异色', 'roco赛季异色', '洛克王国赛季异色'], () => import('@src/response/shiny'));
 const serviceCommands = ['异色榜', '炫彩榜', '商店', '好友关系', '学生'];
 
-rocoQuickGroup.use(serviceCommands, () => import('@src/response/services'));
 baseGroup.use(
   serviceCommands.flatMap(name => ['洛克' + name, 'roco' + name, '洛克王国' + name]),
   () => import('@src/response/services')
@@ -384,16 +336,12 @@ const reminderCommands = [
   '取消订阅灵感'
 ];
 
-rocoQuickGroup.use(reminderCommands, () => import('@src/response/reminders'));
 baseGroup.use(
   reminderCommands.flatMap(name => ['洛克' + name, 'roco' + name, '洛克王国' + name]),
   () => import('@src/response/reminders')
 );
-rocoQuickGroup.use(['精灵面板'], () => import('@src/response/panel'));
 baseGroup.use(['洛克精灵面板', 'roco精灵面板', '洛克王国精灵面板'], () => import('@src/response/panel'));
-rocoQuickGroup.use(['百科'], () => import('@src/response/encyclopedia'));
 baseGroup.use(['洛克百科', 'roco百科', '洛克王国百科'], () => import('@src/response/encyclopedia'));
-rocoQuickGroup.use(['周更新', '版本更新'], () => import('@src/response/announcement'));
 baseGroup.use(
   ['洛克周更新', '洛克版本更新', 'roco周更新', '洛克王国周更新', 'roco公告', '洛克公告', '洛克王国公告'],
   () => import('@src/response/announcement')
@@ -414,7 +362,7 @@ baseGroup.use(
   {
     path: 'wg切换账号',
     schema: {
-      usage: '#wg切换账号 <序号>',
+      usage: '/wg切换账号 <序号>',
       args: [{ name: 'index', rules: [{ required: true }] }]
     }
   },
@@ -424,7 +372,7 @@ baseGroup.use(
   {
     path: 'wg删除账号',
     schema: {
-      usage: '#wg删除账号 <序号>',
+      usage: '/wg删除账号 <序号>',
       args: [{ name: 'index', rules: [{ required: true }] }, { name: 'confirm' }]
     }
   },

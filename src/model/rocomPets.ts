@@ -147,7 +147,7 @@ async function parsePetListArgs(text: string): Promise<{ petSubset: number; page
       continue;
     }
 
-    throw new Error('格式：+精灵列表 <了不起|异色|炫彩> <页码>');
+    throw new Error('格式：/洛克精灵列表 <了不起|异色|炫彩> <页码>');
   }
 
   const maxPage = await getMaxPage();
@@ -346,7 +346,7 @@ export function buildRocomPetListText(payload: {
     lines.push('');
   });
 
-  lines.push('翻页：+精灵列表 <了不起|异色|炫彩> <页码>');
+  lines.push('翻页：/洛克精灵列表 <了不起|异色|炫彩> <页码>');
 
   return lines.join('\n').trim();
 }

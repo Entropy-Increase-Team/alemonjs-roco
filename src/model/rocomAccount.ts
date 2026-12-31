@@ -240,7 +240,7 @@ export function buildRocomAccountsCardData(accounts: RocomAccount[], bindingsTot
       badges: buildRenderBadges(account)
     })),
     emptyText: getEmptyText(bindingsTotal),
-    tip: accounts.length > 0 ? '发送 #wg切换账号 <绑定序号> 切换默认账号' : '可先发送 #wgqq登陆 或 #wgwx登陆 绑定账号',
+    tip: accounts.length > 0 ? '发送 /wg切换账号 <绑定序号> 切换默认账号' : '可先发送 /wgqq登陆 或 /wgwx登陆 绑定账号',
     copyright: 'alemonjs-roco · RoCom'
   };
 }
@@ -266,7 +266,7 @@ export function buildRocomAccountsText(accounts: RocomAccount[], bindingsTotal: 
     lines.push('');
   }
 
-  lines.push('切换默认账号：#wg切换账号 <绑定序号>');
+  lines.push('切换默认账号：/wg切换账号 <绑定序号>');
 
   return lines.join('\n').trim();
 }

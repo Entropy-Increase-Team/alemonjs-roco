@@ -19,7 +19,7 @@ test('本地百科分类与分页按钮可以直接执行', async t => {
   try {
     await app.mount({ responseRouter: router });
     const dispatch = async text => (await app.dispatch(app.events.groupMessage({ text, userId: text, messageId: text }))).messages.at(-1);
-    const index = await dispatch('+百科');
+    const index = await dispatch('/洛克百科');
     assert.ok(index.commands.includes('/洛克百科 精灵'));
     const page = await dispatch('/洛克百科 精灵');
     assert.match(html, /迪莫/);

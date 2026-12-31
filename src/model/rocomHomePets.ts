@@ -1048,7 +1048,7 @@ async function resolveHomeUid(context: WeGameContext, rawArgs: string): Promise<
     return credentialUid;
   }
 
-  throw new Error('未提供 UID，且当前没有可用的已绑定洛克角色。请先发送 +账号列表 或 +家园精灵 <UID>');
+  throw new Error('未提供 UID，且当前没有可用的已绑定洛克角色。请先发送 /洛克账号列表 或 /洛克家园精灵 <UID>');
 }
 
 /** 判断 payload 是否为可渲染的精灵数据 */

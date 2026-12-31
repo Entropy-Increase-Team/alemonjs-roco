@@ -19,7 +19,7 @@ export default async () => {
     const raw = route.rawArgs.join(' ').trim();
 
     if (!raw) {
-      throw new Error('格式：+发布换蛋帖 <我有>|<想要>\n用「|」分隔"我有"和"想要"');
+      throw new Error('格式：/洛克发布换蛋帖 <我有>|<想要>\n用「|」分隔"我有"和"想要"');
     }
 
     const parts = raw
@@ -28,7 +28,7 @@ export default async () => {
       .filter(Boolean);
 
     if (parts.length < 2) {
-      throw new Error('格式：+发布换蛋帖 <我有>|<想要>\n用「|」分隔"我有"和"想要"');
+      throw new Error('格式：/洛克发布换蛋帖 <我有>|<想要>\n用「|」分隔"我有"和"想要"');
     }
 
     const haveText = parts[0];

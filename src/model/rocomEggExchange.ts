@@ -132,7 +132,7 @@ export function buildExchangeListText(items: EggExchangePost[], pageInfo: { page
   }
 
   lines.push('');
-  lines.push('用「+换蛋广场 <页码>」翻页');
+  lines.push('用「/洛克换蛋广场 <页码>」翻页');
 
   return lines.join('\n');
 }
@@ -167,7 +167,7 @@ export function buildMyPostsText(items: EggExchangePost[], reviewOnly = false): 
   });
 
   lines.push('');
-  if (!reviewOnly) lines.push('用「+关闭换蛋帖 <帖子ID>」关闭帖子');
+  if (!reviewOnly) lines.push('用「/洛克关闭换蛋帖 <帖子ID>」关闭帖子');
 
   return lines.join('\n');
 }

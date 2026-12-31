@@ -5,45 +5,41 @@
   "author": "ningmengchongshui",
   "type": "module",
   "main": "./lib/index.js",
+  "files": [
+    "lib",
+    "README.md",
+    "LICENSE"
+  ],
   "exports": {
     ".": "./lib/index.js",
     "./package": "./package.json"
   },
   "scripts": {
-    "app": "node index.js",
     "dev": "npx lvy app.ts",
+    "app": "node index.js",
     "view": "npx lvy app.ts --jsxp",
     "build": "lvy build",
-    "test:expose": "yarn build && node --test test/expose*.test.mjs",
+    "test": "npm run build && node --test --test-concurrency=1 test/*.test.mjs",
+    "eslint": "npm run lint:fix",
     "lint": "eslint src --ext .ts,.tsx,.js --max-warnings=0",
     "lint:fix": "eslint src --ext .ts,.tsx,.js --fix --max-warnings=0",
     "format": "prettier --write .",
+    "check-format": "npm run format:check",
     "format:check": "prettier --check .",
     "prepare": "husky",
-    "precommit": "lint-staged"
-  },
-  "dependencies": {
-    "@alemonjs/db": "^0.0.24",
-    "axios": "^1.14.0",
-    "classnames": "^2.5.1",
-    "cron": "^4.4.0",
-    "dayjs": "^1.11.20",
-    "jsxp": "^1.5.1",
-    "markdown-to-jsx": "^9.7.13",
-    "md5": "^2.3.0",
-    "qrcode": "^1.5.4"
+    "precommit": "lint-staged",
+    "test:expose": "yarn build && node --test test/expose*.test.mjs"
   },
   "devDependencies": {
-    "lvyjs-plugin-postcss": "^0.2.0",
-    "@types/qrcode": "^1.5.6",
-    "@alemonjs/qq-bot": "^2.1.63",
+    "@alemonjs/qq-bot": "^2.1.64",
     "@eslint/js": "^9.14.0",
     "@types/koa-bodyparser": "^4.3.13",
     "@types/koa-router": "^7.4.10",
     "@types/node": "^26.6.5",
+    "@types/qrcode": "^1.5.6",
     "@types/uuid": "^10.0.0",
     "@types/ws": "8.18.1",
-    "alemonjs": "^2.1.148",
+    "alemonjs": "^2.1.150",
     "cssnano": "^7.0.6",
     "eslint": "^9.14.0",
     "eslint-config-prettier": "^9.1.0",
@@ -54,12 +50,16 @@
     "husky": "^9.1.7",
     "lint-staged": "^16.1.5",
     "lvyjs": "^0.4.0",
+    "lvyjs-plugin-postcss": "^0.2.0",
     "prettier": "^3.5.3",
     "sass": "^1.83.0",
     "tailwindcss": "^3",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.19.1"
   },
+  "keywords": [
+    "alemonjs"
+  ],
   "lint-staged": {
     "*.{js,ts,tsx}": [
       "prettier --write",
@@ -69,10 +69,6 @@
       "prettier --write"
     ]
   },
-  "packageManager": "yarn@1.22.22",
-  "keywords": [
-    "alemonjs"
-  ],
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
     "access": "public"
@@ -81,5 +77,19 @@
   "repository": {
     "type": "git",
     "url": "https://github.com/xiuxianjs/alemonjs-roco.git"
+  },
+  "packageManager": "yarn@1.22.22",
+  "dependencies": {
+    "@alemonjs/db": "^0.0.28",
+    "axios": "^1.14.0",
+    "classnames": "^2.5.1",
+    "cron": "^4.4.0",
+    "dayjs": "^1.11.20",
+    "jsxp": "^1.5.1",
+    "markdown-to-jsx": "^9.7.13",
+    "md5": "^2.3.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.5",
+    "yaml": "^2.8.3"
   }
 }

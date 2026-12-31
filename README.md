@@ -26,13 +26,21 @@
 
 内置头像无需安装。机器人主人可发送 `/洛克素材` 查看状态，使用 `/洛克安装素材 精灵`、`/洛克检查素材 精灵`、`/洛克更新素材 精灵`、`/洛克修复素材 精灵`、`/洛克卸载素材 精灵`。可将精灵替换为高清或全部。卸载要在 60 秒内确认。插件更新和强制更新也限主人操作，强制更新会重置已跟踪文件的本地修改。
 
-在下方 `alemonjs-roco` 配置下设置 `material_source` 为可信的本地目录或 HTTPS 根地址。未预设远端源。源下的 `pets/` 用于列表与详情，`hd/` 仅优先覆盖详情。各目录提供 `manifest.json` 与按精灵 ID 命名的 PNG，每张不超过 8 MB。清单示例中的占位符需替换为实际值。
+在下方 `alemonjs-roco` 配置下设置 `material_source` 为 FileStore 相对目录（例如 `store:imports`，默认对应 `data/files/alemonjs-roco/imports/`）或 HTTPS 根地址。原有本地目录配置仍可只读使用。未预设远端源。源下的 `pets/` 用于列表与详情，`hd/` 仅优先覆盖详情。各目录提供 `manifest.json` 与按精灵 ID 命名的 PNG，每张不超过 8 MB。清单示例中的占位符需替换为实际值。
 
 ```json
 { "version": "1.0", "files": { "1.png": "文件的64位小写SHA256十六进制值" } }
 ```
 
-安装到运行目录下的 `data/alemonjs-roco/materials`。校验失败会保留原包，已安装图片缺失或损坏时自动回退。检查只校验本地文件，更新和修复会读取源的最新清单。
+已安装素材使用 `@alemonjs/db` 的 FileStore，默认位置为 `data/files/alemonjs-roco/materials`。旧目录 `data/alemonjs-roco/materials` 仍可读取，更新或修复后优先使用新目录。卸载后不再加载旧包，旧目录保留。校验失败会保留原包，已安装图片缺失或损坏时自动回退。检查只校验本地文件，更新和修复会读取源的最新清单。
+
+## 运行数据
+
+内置默认配置、帮助和图鉴随源码由 LvyJS 直接导入。运行时文件统一使用 FileStore，原生文件读取仅用于兼容旧数据和旧素材源。
+
+运行数据通过 `@alemonjs/db` 存取。沿用原有 Redis 键和 JSON、YAML 格式，优先使用 `getIoRedis()`。Redis 缺键时查文件，读写报错后本插件在本次运行期间改用 `createFileStore('alemonjs-roco')`。设置 `ALEMONJS_RUNTIME_STORE_DRIVER=file` 可直接使用文件。Redis 写入成功时不另存文件。
+
+文件默认保存到 `data/files/alemonjs-roco/runtime-store/`，根目录由框架 `db.filesDir` 控制。找不到对应文件时仍可读取旧目录 `.data/runtime-store/`，后续文件写入使用新目录，旧文件保持原样。两种存储不会自动合并。Redis 故障期间若有文件写入，重启恢复 Redis 前请先核对两边数据，以免旧键遮住较新的文件记录。
 
 ## 配置
 

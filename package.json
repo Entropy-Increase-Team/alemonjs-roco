@@ -1,6 +1,6 @@
 {
   "name": "alemonjs-roco",
-  "version": "0.0.22",
+  "version": "0.0.23",
   "description": "洛克王国",
   "author": "ningmengchongshui",
   "type": "module",
@@ -21,12 +21,12 @@
     "precommit": "lint-staged"
   },
   "dependencies": {
-    "@alemonjs/db": "^0.0.21",
+    "@alemonjs/db": "^0.0.24",
     "axios": "^1.14.0",
     "classnames": "^2.5.1",
     "cron": "^4.4.0",
     "dayjs": "^1.11.20",
-    "jsxp": "^1.4.0",
+    "jsxp": "^1.5.1",
     "markdown-to-jsx": "^9.7.13",
     "md5": "^2.3.0",
     "qrcode": "^1.5.4"
@@ -52,5 +52,5 @@
     "type": "git",
     "url": "https://github.com/xiuxianjs/alemonjs-roco.git"
   },
-  "gitHead": "4578f9951fea064b80f6ff84ecc109856f68b2b7"
+  "gitHead": "5af302e829d2d2fdd3b842b97bb06938e6d1d2fb"
 }

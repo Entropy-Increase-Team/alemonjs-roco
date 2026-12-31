@@ -28,3 +28,8 @@ CLAUDE.md
 .omc
 
 /demo
+
+# Local development
+.DS_Store
+.cache/
+coverage/

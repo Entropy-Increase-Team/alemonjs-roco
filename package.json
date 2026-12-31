@@ -1,36 +1,36 @@
 {
   "name": "alemonjs-roco",
-  "version": "0.0.23",
+  "version": "0.0.24",
   "description": "洛克王国",
   "author": "ningmengchongshui",
   "type": "module",
   "main": "./lib/index.js",
+  "files": [
+    "lib",
+    "README.md",
+    "LICENSE"
+  ],
   "exports": {
     ".": "./lib/index.js",
     "./package": "./package.json"
   },
   "scripts": {
-    "app": "node index.js",
     "dev": "npx lvy app.ts",
+    "app": "node index.js",
     "view": "npx lvy app.ts --jsxp",
-    "test:expose": "yarn build && node --test test/expose*.test.mjs",
+    "test": "npm run build && node --test --test-concurrency=1 test/*.test.mjs",
+    "eslint": "npm run lint:fix",
     "lint": "eslint src --ext .ts,.tsx,.js --max-warnings=0",
     "lint:fix": "eslint src --ext .ts,.tsx,.js --fix --max-warnings=0",
     "format": "prettier --write .",
+    "check-format": "npm run format:check",
     "format:check": "prettier --check .",
-    "precommit": "lint-staged"
+    "precommit": "lint-staged",
+    "test:expose": "yarn build && node --test test/expose*.test.mjs"
   },
-  "dependencies": {
-    "@alemonjs/db": "^0.0.24",
-    "axios": "^1.14.0",
-    "classnames": "^2.5.1",
-    "cron": "^4.4.0",
-    "dayjs": "^1.11.20",
-    "jsxp": "^1.5.1",
-    "markdown-to-jsx": "^9.7.13",
-    "md5": "^2.3.0",
-    "qrcode": "^1.5.4"
-  },
+  "keywords": [
+    "alemonjs"
+  ],
   "lint-staged": {
     "*.{js,ts,tsx}": [
       "prettier --write",
@@ -40,9 +40,6 @@
       "prettier --write"
     ]
   },
-  "keywords": [
-    "alemonjs"
-  ],
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
     "access": "public"
@@ -52,5 +49,18 @@
     "type": "git",
     "url": "https://github.com/xiuxianjs/alemonjs-roco.git"
   },
-  "gitHead": "5af302e829d2d2fdd3b842b97bb06938e6d1d2fb"
+  "dependencies": {
+    "@alemonjs/db": "^0.0.28",
+    "axios": "^1.14.0",
+    "classnames": "^2.5.1",
+    "cron": "^4.4.0",
+    "dayjs": "^1.11.20",
+    "jsxp": "^1.5.1",
+    "markdown-to-jsx": "^9.7.13",
+    "md5": "^2.3.0",
+    "qrcode": "^1.5.4",
+    "react": "^19.2.5",
+    "yaml": "^2.8.3"
+  },
+  "gitHead": "a76c41952b4e8215b3e8c73205ae207b71fc8045"
 }

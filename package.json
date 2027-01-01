@@ -1,6 +1,6 @@
 {
   "name": "alemonjs-roco",
-  "version": "0.0.25",
+  "version": "0.0.26",
   "description": "洛克王国",
   "author": "ningmengchongshui",
   "type": "module",
@@ -15,6 +15,7 @@
     "./package": "./package.json"
   },
   "scripts": {
+    "release": "npx --yes --package=alemonjs@2.1.154 alemonc publish --no-tag",
     "dev": "npx lvy app.ts",
     "app": "node index.js",
     "view": "npx lvy app.ts --jsxp",
@@ -55,12 +56,12 @@
     "classnames": "^2.5.1",
     "cron": "^4.4.0",
     "dayjs": "^1.11.20",
-    "jsxp": "^1.5.1",
+    "jsxp": "^1.6.0",
     "markdown-to-jsx": "^9.7.13",
     "md5": "^2.3.0",
     "qrcode": "^1.5.4",
     "react": "^19.2.5",
     "yaml": "^2.8.3"
   },
-  "gitHead": "1aed0b18920cac860c97f9a3041a323c1e530678"
+  "gitHead": "be408d256dc3c9f4d0296edc2499dc216c9f716c"
 }
